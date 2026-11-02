@@ -6,7 +6,7 @@ import Quickshell.Widgets
 import qs.common
 
 // App tray icons (Discord, Steam, …), in grey until you hover one. Hidden when there are none.
-//   click → the app · right click → its menu · middle click → its secondary action
+//   click → the app · right click → its menu, and Close · middle click → its secondary action
 Item {
     id: tray
 
@@ -25,6 +25,11 @@ Item {
     visible: Config.bar.tray && shown > 0
     implicitWidth: row.implicitWidth
     implicitHeight: Theme.rem(Config.bar.height) - Theme.rem(0.7)
+
+    TrayMenu {
+        id: trayMenu
+        anchor.window: tray.menuWindow
+    }
 
     Row {
         id: row
@@ -71,10 +76,9 @@ Item {
                         if (event.button === Qt.MiddleButton) {
                             item.secondaryActivate();
                         } else if (event.button === Qt.RightButton || item.onlyMenu) {
-                            if (item.hasMenu) {
-                                const p = slot.mapToItem(null, 0, slot.height);
-                                item.display(tray.menuWindow, p.x, p.y);
-                            }
+                            // the shell's own menu: the app's entries, then Close
+                            const p = slot.mapToItem(null, slot.width / 2, slot.height);
+                            trayMenu.open(item, p.x, p.y);
                         } else {
                             item.activate();
                         }

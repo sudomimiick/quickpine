@@ -68,7 +68,7 @@ FocusScope {
         target: panel
         property: "t"
         to: 1
-        duration: 220
+        duration: Theme.ms(220)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Theme.anim.enter
     }
@@ -78,7 +78,7 @@ FocusScope {
         target: panel
         property: "t"
         to: 0
-        duration: 150
+        duration: Theme.ms(150)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Theme.anim.exit
         onFinished: Session.runPending() // the chosen action, now that we're off screen
@@ -155,7 +155,7 @@ FocusScope {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            fillColor: Theme.colors.frame
+            fillColor: Theme.colors.frameFill
             strokeColor: "transparent"
             strokeWidth: -1
             startX: 0

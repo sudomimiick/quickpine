@@ -20,6 +20,23 @@ Singleton {
         Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.exit()" : "exit");
     }
 
+    // screens on or off (the lock screen turns them off after a while)
+    function dpms(enable) {
+        if (Hyprland.usingLua)
+            Hyprland.dispatch(`hl.dsp.dpms({ action = "${enable ? "enable" : "disable"}" })`);
+        else
+            Hyprland.dispatch(`dpms ${enable ? "on" : "off"}`);
+    }
+
+    // Set a Hyprland option for this session (your config is left alone; a
+    // reload puts your own value back). lua/conf: the value in each language.
+    function setOption(key, lua, conf) {
+        if (Hyprland.usingLua)
+            Quickshell.execDetached(["hyprctl", "eval", `hl.config({ ["${key}"] = ${lua} })`]);
+        else
+            Quickshell.execDetached(["hyprctl", "keyword", key.replace(/\./g, ":"), conf]);
+    }
+
     // Workspace ids a bar shows: 1…count always (like waybar's persistent-workspaces),
     // plus any other normal workspace that lives on this monitor.
     function workspaceIds(all, monitorName, count) {

@@ -181,7 +181,7 @@ PanelWindow {
         width: Theme.rem(Config.launcher.width)
         height: list.y + list.height + win.pad
         radius: Theme.radius.lg
-        color: Theme.colors.base
+        color: Theme.colors.launcherFill
         border.width: 1
         border.color: Theme.colors.border
 
@@ -236,7 +236,7 @@ PanelWindow {
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: input.text.length === 0
-                    text: "Search apps…"
+                    text: "Sprout · search apps…"
                     color: Theme.colors.subtext
                     font.pixelSize: Theme.font.lg
                 }

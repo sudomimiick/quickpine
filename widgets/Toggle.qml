@@ -6,6 +6,7 @@ Item {
     id: toggle
 
     property bool checked: false
+    property color offColor: Theme.colors.raised     // the track when off (lighter on a lighter background)
     signal toggled
 
     implicitWidth: Theme.rem(2.3)
@@ -14,7 +15,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: toggle.checked ? Theme.colors.accent : Theme.colors.raised
+        color: toggle.checked ? Theme.colors.accent : toggle.offColor
 
         Behavior on color {
             ColorAnimation { duration: Theme.anim.fast }

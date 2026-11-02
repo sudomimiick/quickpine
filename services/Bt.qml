@@ -4,7 +4,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
 
-// Bluetooth (BlueZ over D-Bus): the adapter switch, your devices, pairing.
+// Bluetooth (BlueZ over D-Bus): the adapter switch, your devices, pairing,
+// forgetting, and pairing again when a device won't reconnect (it was used
+// with another computer and dropped this one's key).
 Singleton {
     id: root
 
@@ -67,6 +69,10 @@ Singleton {
     }
 
     function status(d) {
+        if (root.repairing !== "" && root.repairing === d.address)
+            return d.pairing ? "Pairing…" : "Put it in pairing mode…";
+        if (d.address && root.failed[d.address] && !d.connected)
+            return "Won't connect · pair again?";
         if (d.state === BluetoothDeviceState.Connecting)
             return "Connecting…";
         if (d.state === BluetoothDeviceState.Disconnecting)
@@ -93,10 +99,110 @@ Singleton {
         if (d.connected) {
             d.disconnect();
         } else if (d.paired) {
+            root.trying = d.address;
+            tryTimer.restart();
             d.connect();
         } else {
             d.trusted = true;
             d.pair();
         }
+    }
+
+    // ── forgetting, and pairing again ───────────────────────────────────────
+    property var failed: ({})        // address → true: a connect that came to nothing
+    property string trying: ""       // the device being connected
+    property string repairing: ""    // the device being forgotten and paired again
+
+    function byAddress(addr) {
+        return root.all.find(d => d.address === addr) ?? null;
+    }
+
+    function mark(addr, value) {
+        const f = Object.assign({}, root.failed);
+        if (value)
+            f[addr] = true;
+        else
+            delete f[addr];
+        root.failed = f;
+    }
+
+    function forget(d) {
+        if (!d)
+            return;
+        root.mark(d.address, false);
+        if (root.repairing === d.address)
+            root.repairing = "";
+        d.forget();
+    }
+
+    // Forget it, look for it again, and pair, trust and connect it as soon as it
+    // shows up (the device has to be in pairing mode).
+    function repair(d) {
+        if (!d || !root.enabled)
+            return;
+        root.mark(d.address, false);
+        root.repairing = d.address;
+        d.forget();
+        root.setScanning(true);
+        repairTimer.restart();
+    }
+
+    function repairStep() {
+        const d = root.byAddress(root.repairing);
+        if (!d || d.pairing)
+            return;
+        if (d.connected || (d.paired && d.state === BluetoothDeviceState.Connecting))
+            return root.repairDone();
+        if (d.paired) {
+            d.connect();
+        } else {
+            d.trusted = true;
+            d.pair();
+        }
+    }
+
+    function repairDone() {
+        root.repairing = "";
+        repairTimer.stop();
+        root.setScanning(false);
+    }
+
+    // a connect that hasn't happened after a while counts as failed
+    Timer {
+        id: tryTimer
+        interval: 12000
+        onTriggered: {
+            const d = root.byAddress(root.trying);
+            if (d && !d.connected)
+                root.mark(d.address, true);
+            root.trying = "";
+        }
+    }
+
+    // while pairing again: check every second, give up after a minute
+    Timer {
+        id: repairTimer
+        interval: 1000
+        repeat: true
+        property int ticks: 0
+        onTriggered: {
+            ticks += 1;
+            const d = root.byAddress(root.repairing);
+            if (ticks > 60 || (d && d.connected)) {
+                ticks = 0;
+                root.repairDone();
+                return;
+            }
+            if (ticks > 2) // give BlueZ a moment to drop the old pairing
+                root.repairStep();
+        }
+        onRunningChanged: if (running) ticks = 0
+    }
+
+    // a device that connects is fine again
+    onConnectedChanged: {
+        for (const d of root.connected)
+            if (root.failed[d.address])
+                root.mark(d.address, false);
     }
 }

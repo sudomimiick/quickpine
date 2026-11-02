@@ -23,6 +23,9 @@ PanelWindow {
     property string shown: ""        // fully on screen
     property string incoming: ""     // being revealed
     property real t: 0               // 0 → 1 as the halves slide away
+    // the first picture is on screen (or it's taken too long): only then is
+    // Brook's video player loaded, so it never holds up the picture at login
+    property bool settled: false
     readonly property string mode: Config.wallpaper.transition
 
     screen: modelData
@@ -60,6 +63,13 @@ PanelWindow {
     }
 
     function tryStart() {
+        if (base.status === Image.Ready || base.status === Image.Error)
+            win.settled = true;
+        // a video with no poster (ffmpeg missing): nothing to split onto, just switch
+        if (win.incoming && !Wallpaper.picture(win.incoming)) {
+            win.finish();
+            return;
+        }
         if (base.status === Image.Ready && base.opacity < 1 && !fadeIn.running)
             fadeIn.restart();
         if (win.incoming && base.status === Image.Ready && !split.running)
@@ -87,12 +97,14 @@ PanelWindow {
     Image {
         id: base
         anchors.fill: parent
-        source: Wallpaper.url(win.incoming || win.shown)
+        source: Wallpaper.url(Wallpaper.picture(win.incoming || win.shown))
         sourceSize: win.decodeSize
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         smooth: true
         opacity: 0
+        // Canopy draws over it (and reads it as its texture)
+        visible: !depth.drawing
         // settles in from a slight zoom while the halves part
         scale: win.incoming && win.mode === "split" ? 1.06 - 0.06 * win.t : 1
         onStatusChanged: win.tryStart()
@@ -104,6 +116,33 @@ PanelWindow {
             to: 1
             duration: Theme.anim.fast
             easing.type: Easing.OutCubic
+        }
+    }
+
+    // Canopy: the picture above, moving in depth with the cursor
+    DepthLayer {
+        id: depth
+        anchors.fill: parent
+        shellScreen: win.modelData
+        picture: base
+        shown: win.shown
+        held: win.incoming !== ""
+    }
+
+    // Brook: the video loop, over its poster (see BrookLayer). Loaded on its own,
+    // so a missing qt6-multimedia only costs this layer.
+    Loader {
+        id: brook
+        anchors.fill: parent
+        property bool held: win.incoming !== ""
+        property string shown: win.shown
+        property var screenInfo: win.modelData
+        active: Wallpaper.brook && win.settled
+        asynchronous: true
+        source: "BrookLayer.qml"
+        onStatusChanged: {
+            if (status === Loader.Error)
+                Wallpaper.brookBroken = true;
         }
     }
 
@@ -123,7 +162,7 @@ PanelWindow {
             Image {
                 width: win.width
                 height: win.height
-                source: Wallpaper.url(win.shown)
+                source: Wallpaper.url(Wallpaper.picture(win.shown))
                 sourceSize: win.decodeSize
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
@@ -155,7 +194,7 @@ PanelWindow {
                 x: -win.width / 2
                 width: win.width
                 height: win.height
-                source: Wallpaper.url(win.shown)
+                source: Wallpaper.url(Wallpaper.picture(win.shown))
                 sourceSize: win.decodeSize
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
@@ -175,6 +214,12 @@ PanelWindow {
         }
     }
 
+    Timer {
+        running: !win.settled
+        interval: 1500
+        onTriggered: win.settled = true
+    }
+
     NumberAnimation {
         id: split
         target: win
@@ -192,7 +237,7 @@ PanelWindow {
     // press Enter it's already in memory and the transition starts at once
     Image {
         visible: false
-        source: Wallpaper.url(Wallpaper.preview)
+        source: Wallpaper.url(Wallpaper.picture(Wallpaper.preview))
         sourceSize: win.decodeSize
         fillMode: Image.PreserveAspectCrop
         asynchronous: true

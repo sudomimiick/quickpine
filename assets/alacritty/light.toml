@@ -1,0 +1,37 @@
+# Pinecone's light terminal colours. scripts/theme.sh copies this (or dark.toml)
+# to ~/.config/alacritty/pinecone-colors.toml when you switch dark/light.
+[colors.primary]
+background = "#f7f7fa"
+foreground = "#1c1c22"
+
+[colors.cursor]
+text = "#f7f7fa"
+cursor = "#6c5cb5"
+
+[colors.selection]
+text = "CellForeground"
+background = "#dcd7f0"
+
+[colors.search.matches]
+foreground = "#1c1c22"
+background = "#f0d9a8"
+
+[colors.normal]
+black = "#1c1c22"
+red = "#bf4545"
+green = "#3d8752"
+yellow = "#a3700c"
+blue = "#3c6cb0"
+magenta = "#6c5cb5"
+cyan = "#2c8580"
+white = "#5b5b67"
+
+[colors.bright]
+black = "#8d8d99"
+red = "#d15a5a"
+green = "#4f9c64"
+yellow = "#b8820f"
+blue = "#4f7fc4"
+magenta = "#7f6fc8"
+cyan = "#3a9a94"
+white = "#2c2c34"

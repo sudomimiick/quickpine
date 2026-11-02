@@ -58,6 +58,14 @@ Item {
                 checked: Notifs.dnd
                 onClicked: Notifs.dnd = !Notifs.dnd
             }
+            // coffee mode: the screen doesn't lock or go off while it's on
+            ChipButton {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Idle.coffee ? "󰅶" : "󰒲"
+                label: Idle.coffee ? "Coffee mode: the screen stays on" : "Coffee mode (keep the screen on)"
+                checked: Idle.coffee
+                onClicked: Idle.coffee = !Idle.coffee
+            }
             ChipButton {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: centre.count > 0
@@ -77,6 +85,10 @@ Item {
             clip: true
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
+
+            Scroller {
+                view: list
+            }
 
             model: ScriptModel {
                 values: Notifs.entries

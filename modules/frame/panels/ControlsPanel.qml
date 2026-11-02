@@ -35,7 +35,6 @@ Item {
 
         // ── display ─────────────────────────────────────────────────────────
         Heading {
-            visible: Brightness.available || DisplayScale.available
             text: "Display"
 
             ChipButton {
@@ -43,6 +42,29 @@ Item {
                 visible: DisplayScale.remembered
                 text: "Reset scale"
                 onClicked: DisplayScale.reset()
+            }
+            // see-through bar and panels (on by itself with Canopy and Brook)
+            ChipButton {
+                anchors.verticalCenter: parent.verticalCenter
+                checked: Appearance.glass
+                text: "󰂵  Glass"
+                label: "See-through bar and panels"
+                onClicked: Appearance.toggleGlass()
+            }
+            // night light (warmer colours)
+            ChipButton {
+                anchors.verticalCenter: parent.verticalCenter
+                checked: NightLight.active
+                text: "󰖛"
+                label: "Night light"
+                onClicked: NightLight.toggle()
+            }
+            // dark or light, for the shell and your apps
+            ChipButton {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Appearance.light ? "󰖨  Light" : "󰖔  Dark"
+                label: "Dark or light"
+                onClicked: Appearance.toggleTheme()
             }
         }
 
@@ -160,6 +182,10 @@ Item {
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
 
+            Scroller {
+                view: devices
+            }
+
             Column {
                 id: deviceList
                 width: devices.width
@@ -170,15 +196,51 @@ Item {
                         values: Bt.list
                     }
 
+                    // click: connect / disconnect / pair · right click: forget it
                     delegate: ListRow {
+                        id: btRow
                         required property var modelData
+                        property bool asking: false
+                        readonly property bool stuck: !!Bt.failed[modelData.address] && !modelData.connected
+
                         glyph: Bt.glyphFor(modelData)
                         title: Bt.nameOf(modelData)
-                        subtitle: Bt.status(modelData)
-                        subtitleColor: modelData.connected ? Theme.colors.blue : Theme.colors.subtext
+                        subtitle: asking ? "Forget this device?" : Bt.status(modelData)
+                        subtitleColor: asking || stuck ? Theme.colors.warn : modelData.connected ? Theme.colors.blue : Theme.colors.subtext
                         selected: modelData.connected
                         tint: Theme.colors.blue
-                        onClicked: Bt.activate(modelData)
+                        onClicked: button => {
+                            if (button === Qt.RightButton && btRow.modelData.paired)
+                                btRow.asking = !btRow.asking;
+                            else if (button === Qt.LeftButton && !btRow.asking)
+                                Bt.activate(btRow.modelData);
+                        }
+
+                        ChipButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: btRow.stuck && !btRow.asking && Bt.repairing !== btRow.modelData.address
+                            text: "Pair again"
+                            tint: Theme.colors.blue
+                            checked: true
+                            onClicked: Bt.repair(btRow.modelData)
+                        }
+                        ChipButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: btRow.asking
+                            text: "Keep"
+                            onClicked: btRow.asking = false
+                        }
+                        ChipButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: btRow.asking
+                            text: "Forget"
+                            tint: Theme.colors.critical
+                            checked: true
+                            onClicked: {
+                                btRow.asking = false;
+                                Bt.forget(btRow.modelData);
+                            }
+                        }
                     }
                 }
             }

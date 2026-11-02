@@ -42,7 +42,7 @@ FocusScope {
         }
     }
 
-    readonly property Item panel: shown === "centre" ? centrePanel.item : shown === "controls" ? controlsPanel.item : shown === "network" ? networkPanel.item : shown === "wallpaper" ? wallpaperPanel.item : null
+    readonly property Item panel: shown === "centre" ? centrePanel.item : shown === "controls" ? controlsPanel.item : shown === "network" ? networkPanel.item : shown === "wallpaper" ? wallpaperPanel.item : shown === "clipboard" ? clipboardPanel.item : null
     readonly property real targetW: panel ? panel.implicitWidth + pad * 2 : 0
     readonly property real targetH: panel ? Math.min(height - Theme.space.xl, panel.implicitHeight + pad * 2) : 0
     readonly property real anchorPx: Drawers.anchorX >= 0 ? Drawers.anchorX : bar.anchorFor(shown)
@@ -144,7 +144,7 @@ FocusScope {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            fillColor: Theme.colors.frame
+            fillColor: Theme.colors.frameFill
             strokeColor: "transparent"
             strokeWidth: -1
             startX: 0
@@ -202,6 +202,14 @@ FocusScope {
                 shownName: host.shown
                 active: host.used.network === true
                 sourceComponent: NetworkPanel {}
+            }
+
+            PanelSlot {
+                id: clipboardPanel
+                name: "clipboard"
+                shownName: host.shown
+                active: host.used.clipboard === true
+                sourceComponent: ClipboardPanel {}
             }
 
             PanelSlot {

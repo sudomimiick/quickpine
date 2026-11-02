@@ -1,7 +1,8 @@
 #!/bin/sh
 # Called by services/Screenshot.qml after every capture.
 #   $1  the image file     $2  copied | saved | both     $3  the Screenshots folder
-# Shows a notification with a preview and acts on the button you pick.
+# Shows a notification with a preview and acts on what you pick: a click opens
+# it in Acorn (the editor), the buttons save it, show it, open it, delete it.
 # (notify-send waits for your choice, so this runs detached in the background.)
 
 file=$1
@@ -21,26 +22,22 @@ case $what in
     *) body="Copied · saved to $(pretty "$file")" ;;
 esac
 
-editor=""
-if command -v satty >/dev/null 2>&1; then
-    editor=satty
-elif command -v swappy >/dev/null 2>&1; then
-    editor=swappy
-fi
-
-set -- -A default=Open
+# clicking the notification opens it in Acorn, the screenshot editor
+set -- -A default=Edit
 if [ "$what" = copied ]; then
     set -- "$@" -A save=Save
 else
     set -- "$@" -A folder="Show in folder"
 fi
-[ -n "$editor" ] && set -- "$@" -A edit=Annotate
+set -- "$@" -A open=Open
 [ "$what" != copied ] && set -- "$@" -A delete=Delete
 
 action=$(notify-send -a Screenshot -i camera-photo -h "string:image-path:$file" "$@" "Screenshot" "$body")
 
 case $action in
     default)
+        qs ipc call acorn open "$file" >/dev/null 2>&1 || xdg-open "$file" ;;
+    open)
         xdg-open "$file" ;;
     folder)
         # select the file in your file manager; fall back to just opening the folder
@@ -50,12 +47,6 @@ case $action in
     save)
         mkdir -p "$dir" && dest="$dir/$(basename "$file")" && mv -- "$file" "$dest" \
             && notify-send -a Screenshot -i camera-photo -h "string:image-path:$dest" "Screenshot saved" "$(pretty "$dest")" ;;
-    edit)
-        if [ "$editor" = satty ]; then
-            satty --filename "$file" --output-filename "$file"
-        else
-            swappy -f "$file" -o "$file"
-        fi ;;
     delete)
         rm -f -- "$file" ;;
 esac

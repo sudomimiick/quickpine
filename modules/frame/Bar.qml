@@ -6,9 +6,9 @@ import qs.services
 import qs.widgets
 
 // The bar.
-//   left    launcher · workspaces · focused window
+//   left    launcher · workspaces · focused window · what's playing
 //   centre  time · notifications · date   → calendar + notifications panel
-//   right   tray · brightness, volume, Bluetooth · Wi-Fi │ VPN country, battery · power
+//   right   tray · clipboard · brightness, volume, Bluetooth · Wi-Fi │ VPN country, battery · power
 Item {
     id: bar
 
@@ -20,7 +20,7 @@ Item {
 
     // Where a panel hangs from when it's opened by a keybind instead of a click.
     function anchorFor(name) {
-        const item = name === "controls" ? controls : name === "network" ? netButton : centre;
+        const item = name === "controls" ? controls : name === "network" ? netButton : name === "clipboard" && clip.visible ? clip : centre;
         return item.mapToItem(null, item.width / 2, 0).x;
     }
 
@@ -81,8 +81,14 @@ Item {
 
         ActiveWindow {
             anchors.verticalCenter: parent.verticalCenter
-            // stop well short of the clock
-            maxWidth: Math.max(0, centre.x - left.x - x - Theme.space.xl)
+            // stop well short of the clock (and leave room for what's playing)
+            maxWidth: Math.max(0, centre.x - left.x - x - Theme.space.xl - (media.visible ? media.width + left.spacing : 0))
+        }
+
+        MediaPill {
+            id: media
+            anchors.verticalCenter: parent.verticalCenter
+            maxWidth: Math.min(Theme.rem(18 * Theme.ui.k), Math.max(0, (centre.x - left.x) / 2.5))
         }
     }
 
@@ -114,6 +120,7 @@ Item {
         }
 
         // unread count in a soft lavender square; a bell when there's nothing new
+        // (a cup with coffee mode on, a crossed bell with do-not-disturb)
         Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(Theme.rem(1.6 * Theme.ui.k), badge.implicitWidth + Theme.rem(0.7))
@@ -135,8 +142,8 @@ Item {
             StyledText {
                 id: badge
                 anchors.centerIn: parent
-                text: Notifs.dnd ? "󰂛" : bar.unread > 0 ? (bar.unread > 99 ? "99+" : String(bar.unread)) : "󰂜"
-                color: Notifs.dnd ? Theme.colors.faint : bar.unread > 0 ? Theme.colors.accent : Theme.colors.subtext
+                text: Notifs.dnd ? "󰂛" : bar.unread > 0 ? (bar.unread > 99 ? "99+" : String(bar.unread)) : Idle.coffee ? "󰅶" : "󰂜"
+                color: Notifs.dnd ? Theme.colors.faint : bar.unread > 0 || Idle.coffee ? Theme.colors.accent : Theme.colors.subtext
                 font.pixelSize: bar.unread > 0 && !Notifs.dnd ? Theme.ui.small : Theme.ui.icon
                 font.weight: Font.DemiBold
             }
@@ -165,6 +172,27 @@ Item {
         Tray {
             anchors.verticalCenter: parent.verticalCenter
             menuWindow: bar.win
+        }
+
+        // clipboard history, as in KDE
+        BarButton {
+            id: clip
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Config.bar.clipboard
+            padX: Theme.rem(0.25)
+            lit: Drawers.current === "clipboard" && Drawers.screenName === bar.screenName
+            onClicked: button => {
+                if (button !== Qt.MiddleButton)
+                    bar.openPanel("clipboard", clip);
+            }
+            onHoveredChanged: {
+                if (hovered)
+                    bar.hoverPanel("clipboard", clip);
+            }
+
+            BarIcon {
+                glyph: "󰨸"
+            }
         }
 
         BarButton {

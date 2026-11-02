@@ -13,6 +13,21 @@ end)
 -- open animation on top would only make them appear later at login.
 hl.layer_rule({ match = { namespace = "^qs-" }, no_anim = true })
 
+-- Optional: blur behind the bar, panels, power menu, pop-up and launcher while
+-- they're see-through (the interactive wallpaper). Only pixels more solid than
+-- ignore_alpha are blurred, so the empty rest of the shell's windows stays
+-- clear; keep it below Config.wallpaper.glass. Uncomment to try it.
+-- hl.layer_rule({ match = { namespace = "^qs-(frame|osd|launcher)$" }, blur = true, ignore_alpha = 0.5 })
+
+-- Pinecone's own windows (Acorn, the screenshot editor; Grove, the settings)
+-- float in the middle of the screen. They're the shell's only normal windows,
+-- and all carry Quickshell's app id.
+hl.window_rule({ match = { class = "^org\\.quickshell$" }, float = true, center = true, size = { "monitor_w*0.72", "monitor_h*0.78" } })
+
+-- Qt apps (Dolphin, qBittorrent…) follow the dark/light switch through qt6ct.
+-- Uncomment if qt6ct is installed and nothing else in your config sets this.
+-- hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+
 local mod = "SUPER"
 
 hl.bind(mod .. " + D",      hl.dsp.global("quickshell:launcher"),      { description = "App launcher" })
@@ -21,6 +36,11 @@ hl.bind(mod .. " + W",      hl.dsp.global("quickshell:network"),       { descrip
 hl.bind(mod .. " + A",      hl.dsp.global("quickshell:controls"),      { description = "Display, sound and Bluetooth" })
 hl.bind(mod .. " + SHIFT + W", hl.dsp.global("quickshell:wallpaper"), { description = "Wallpaper picker" })
 hl.bind(mod .. " + Escape", hl.dsp.global("quickshell:session"),       { description = "Power menu" })
+-- hl.bind(mod .. " + SHIFT + G", hl.dsp.global("quickshell:glass"),   { description = "See-through bar on/off" })
+-- hl.bind(mod .. " + I",      hl.dsp.global("quickshell:grove"),        { description = "Settings (Grove)" })
+hl.bind(mod .. " + L",      hl.dsp.global("quickshell:lock"),         { description = "Lock the screen" })
+-- hl.bind(mod .. " + SHIFT + T", hl.dsp.global("quickshell:theme"),  { description = "Dark or light" })
+-- hl.bind(mod .. " + V",      hl.dsp.global("quickshell:clipboard"),    { description = "Clipboard history" })  -- the default config uses SUPER+V for floating
 
 -- Screenshots
 hl.bind("Print",           hl.dsp.exec_cmd("qs ipc call screenshot region"), { description = "Screenshot: region or window" })

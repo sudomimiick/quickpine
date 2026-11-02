@@ -19,7 +19,7 @@ Rectangle {
     implicitHeight: row.implicitHeight + Theme.space.sm * 2
     radius: height / 2
     color: primary
-        ? (hovered ? "#ffffff" : accent)
+        ? (hovered ? Qt.lighter(accent, 1.12) : accent)
         : Theme.alpha(Theme.colors.text, hovered ? 0.14 : 0.06)
     readonly property color ink: primary ? Theme.colors.ink : Theme.colors.text
 

@@ -79,14 +79,14 @@ PanelWindow {
             radius: win.corner + m
             color: "transparent"
             border.width: m
-            border.color: Theme.colors.frame
+            border.color: Theme.colors.frameFill
         }
 
         Rectangle {
             visible: win.corner === 0
             width: parent.width
             height: win.barH
-            color: Theme.colors.frame
+            color: Theme.colors.frameFill
         }
     }
 

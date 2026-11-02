@@ -101,7 +101,7 @@ PanelWindow {
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
-                fillColor: Theme.colors.frame
+                fillColor: Theme.colors.frameFill
                 strokeColor: "transparent"
                 strokeWidth: -1
                 startX: 0

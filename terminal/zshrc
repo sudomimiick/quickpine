@@ -1,0 +1,108 @@
+# ~/.zshrc — Pinecone's zsh (terminal/setup.sh put it here).
+#
+# Your own aliases, PATH changes and the like go in ~/.zshrc.local: it's read
+# near the end, so a newer version of this file never loses them.
+#
+#   Tab              complete; Tab again to pick from the menu (Shift+Tab goes back)
+#   → or Ctrl+Space  take the grey suggestion
+#   ↑ ↓              history that starts with what you've typed
+#   Ctrl+R           search all your history (fzf) · Ctrl+T pick a file · Alt+C jump to a folder
+#   z <part>         jump to a folder you've been to (zoxide) · zi to pick from a list
+#   ..  or a folder name on its own: cd there
+
+# ── history ────────────────────────────────────────────────────────────────
+HISTFILE=~/.zsh_history
+HISTSIZE=50000
+SAVEHIST=50000
+setopt extended_history share_history hist_ignore_all_dups hist_ignore_space
+setopt hist_reduce_blanks hist_verify
+
+# ── behaviour ──────────────────────────────────────────────────────────────
+setopt auto_cd auto_pushd pushd_ignore_dups interactive_comments no_beep
+WORDCHARS=${WORDCHARS//[\/.-]/}      # Ctrl+W and Ctrl+Backspace stop at / . -
+typeset -U path
+path=(~/.local/bin $path)
+
+# ── completion ─────────────────────────────────────────────────────────────
+[[ -d ${XDG_CACHE_HOME:-$HOME/.cache}/zsh ]] || mkdir -p ${XDG_CACHE_HOME:-$HOME/.cache}/zsh
+command -v dircolors >/dev/null && eval "$(dircolors -b)"
+autoload -Uz compinit
+zmodload zsh/complist
+compinit -d ${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump
+_comp_options+=(globdots)                       # dotfiles complete too
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
+zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%F{8}── %d%f'
+zstyle ':completion:*:warnings' format '%F{8}── nothing matches%f'
+zstyle ':completion:*' squeeze-slashes true
+zstyle ':completion:*' use-cache on
+zstyle ':completion:*' cache-path ${XDG_CACHE_HOME:-$HOME/.cache}/zsh
+bindkey -M menuselect '^[[Z' reverse-menu-complete
+
+# ── keys ───────────────────────────────────────────────────────────────────
+bindkey -e
+bindkey '^[[H' beginning-of-line      # Home
+bindkey '^[[F' end-of-line            # End
+bindkey '^[[3~' delete-char           # Delete
+bindkey '^[[1;5C' forward-word        # Ctrl+→
+bindkey '^[[1;5D' backward-word       # Ctrl+←
+bindkey '^H' backward-kill-word       # Ctrl+Backspace
+bindkey '^[[3;5~' kill-word           # Ctrl+Delete
+autoload -Uz edit-command-line && zle -N edit-command-line
+bindkey '^X^E' edit-command-line      # Ctrl+X Ctrl+E: the line in $EDITOR
+
+# ── tools ──────────────────────────────────────────────────────────────────
+command -v fzf >/dev/null && source <(fzf --zsh)
+command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
+export FZF_DEFAULT_OPTS='--height 40% --layout reverse --border rounded --info inline'
+
+if command -v eza >/dev/null; then
+    alias ls='eza --icons=auto --group-directories-first'
+    alias ll='eza -l --icons=auto --git --group-directories-first'
+    alias la='eza -la --icons=auto --git --group-directories-first'
+    alias lt='eza --tree --level=2 --icons=auto'
+else
+    alias ls='ls --color=auto'
+    alias ll='ls -lh --color=auto'
+    alias la='ls -lha --color=auto'
+fi
+if command -v bat >/dev/null; then
+    alias cat='bat --paging=never --style=plain'
+    export MANPAGER="sh -c 'col -bx | bat -l man -p'"   # coloured man pages
+fi
+alias grep='grep --color=auto'
+alias diff='diff --color=auto'
+alias ip='ip -color=auto'
+
+command -v starship >/dev/null && eval "$(starship init zsh)"
+
+# ── yours ──────────────────────────────────────────────────────────────────
+[[ -r ~/.zshrc.local ]] && source ~/.zshrc.local
+
+# ── plugins (last, as they ask) ────────────────────────────────────────────
+plugins=/usr/share/zsh/plugins
+if [[ -r $plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
+    ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+    ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'
+    source $plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+    bindkey '^ ' autosuggest-accept   # Ctrl+Space
+fi
+[[ -r $plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] &&
+    source $plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+if [[ -r $plugins/zsh-history-substring-search/zsh-history-substring-search.zsh ]]; then
+    source $plugins/zsh-history-substring-search/zsh-history-substring-search.zsh
+    bindkey '^[[A' history-substring-search-up
+    bindkey '^[OA' history-substring-search-up
+    bindkey '^[[B' history-substring-search-down
+    bindkey '^[OB' history-substring-search-down
+else
+    autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+    zle -N up-line-or-beginning-search && zle -N down-line-or-beginning-search
+    bindkey '^[[A' up-line-or-beginning-search
+    bindkey '^[OA' up-line-or-beginning-search
+    bindkey '^[[B' down-line-or-beginning-search
+    bindkey '^[OB' down-line-or-beginning-search
+fi
+unset plugins

@@ -8,8 +8,9 @@ import qs.common
 import qs.services
 import qs.widgets
 
-// The wallpaper picker: your wallpapers in a row, the chosen one in the middle.
-//   ← → (h l, Tab, scroll)  choose · Enter or click  set it · Esc  close
+// The wallpaper picker: your wallpapers on an endless strip, the chosen one in
+// the middle; past the last one comes the first again.
+//   ← → (h l, Tab, scroll, drag)  choose · Enter or click  set it · Esc  close
 // While you browse, the picture you rest on is decoded at full size in the
 // background, so setting it starts the transition straight away.
 Item {
@@ -19,10 +20,26 @@ Item {
     readonly property int thumbH: Theme.rem(8.6 * Theme.ui.k)
     readonly property int thumbW: Math.round(thumbH * aspect)
     readonly property int gap: Theme.rem(0.7)
+    readonly property int pitch: thumbW + gap         // one card and the gap after it
     readonly property int ring: Theme.rem(0.22)
+    readonly property int moveMs: 220
     readonly property bool open: Drawers.current === "wallpaper"
-    readonly property string chosen: Wallpaper.files[list.currentIndex] ?? ""
+
+    // The strip is a loop: the first wallpaper comes straight after the last.
+    // It always holds enough cards to run past both ends (an odd number, so one
+    // sits in the middle); with fewer wallpapers than that, they go round twice
+    // or more, so there's never a gap and nothing jumps.
+    readonly property int n: Wallpaper.files.length
+    readonly property int slots: 2 * Math.ceil(strip.width / pitch / 2) + 1
+    readonly property int laps: n > 1 ? Math.ceil(slots / n) : 1
+    readonly property int total: n * laps
+    readonly property int pick: n ? ((view.currentIndex % n) + n) % n : 0   // which wallpaper is in the middle
+    readonly property string chosen: Wallpaper.files[pick] ?? ""
     property bool moved: false        // you've browsed since opening (don't jump back)
+    // how Canopy's depth layers are coming along
+    readonly property string depthNote: !Wallpaper.canopy ? ""
+        : Depth.status === "preparing" ? ` · ${Depth.progress || "preparing"}…`
+        : Depth.status ? " · couldn't add depth" : ""
 
     implicitWidth: Math.round(Math.min(Screen.width * 0.64, Theme.rem(78 * Theme.ui.k)))
     implicitHeight: col.implicitHeight
@@ -35,25 +52,43 @@ Item {
         Drawers.close();
     }
 
-    // open on the wallpaper you have now, centred, without a scroll animation
+    // open on the wallpaper you have now, in the middle, without rolling there
     function showCurrent() {
-        if (!list.count)
+        if (!picker.total)
             return;
-        list.currentIndex = Math.max(0, Wallpaper.indexOf(Wallpaper.current));
-        list.positionViewAtIndex(list.currentIndex, ListView.Center);
+        view.highlightMoveDuration = 0;
+        view.currentIndex = Math.max(0, Wallpaper.indexOf(Wallpaper.current));
+        view.highlightMoveDuration = picker.moveMs;
     }
 
     function opened() {
         picker.moved = false;
         picker.showCurrent();
-        Qt.callLater(() => list.forceActiveFocus());
+        Qt.callLater(() => view.forceActiveFocus());
     }
 
+    // d cards along, rolling the way you pressed (round the end, too)
     function go(d) {
+        if (picker.total < 2)
+            return;
         picker.moved = true;
-        const n = list.count;
-        if (n)
-            list.currentIndex = Math.max(0, Math.min(n - 1, list.currentIndex + d));
+        for (let k = 0; k < Math.abs(d); k++) {
+            if (d > 0)
+                view.incrementCurrentIndex();
+            else
+                view.decrementCurrentIndex();
+        }
+    }
+
+    // to wallpaper r, the shorter way round
+    function goTo(r) {
+        const n = picker.n;
+        if (n < 2)
+            return;
+        let d = ((r - picker.pick) % n + n) % n;
+        if (d > n / 2)
+            d -= n;
+        picker.go(d);
     }
 
     Connections {
@@ -71,6 +106,11 @@ Item {
             if (picker.open && !picker.moved)
                 Qt.callLater(picker.showCurrent);
         }
+    }
+
+    onTotalChanged: {
+        if (picker.open && !picker.moved)
+            Qt.callLater(picker.showCurrent);
     }
 
     Component.onCompleted: {
@@ -95,11 +135,28 @@ Item {
 
         Heading {
             text: "Wallpapers"
-            note: Wallpaper.files.length ? `${list.currentIndex + 1} of ${Wallpaper.files.length}` : ""
+            note: (picker.n ? `${picker.pick + 1} of ${picker.n}` : "") + picker.depthNote
 
+            // the three kinds, each with its own folder:
+            // Still pictures · Canopy (moves in depth) · Brook (video loops)
+            Repeater {
+                model: Config.wallpaper.draw ? [
+                    { id: "still", text: "󰋩  Still", label: "Still pictures" },
+                    { id: "canopy", text: "󰐅  Canopy", label: "Canopy: pictures that move in depth" },
+                    { id: "brook", text: "󰞍  Brook", label: "Brook: video loops" }
+                ] : []
+                delegate: ChipButton {
+                    required property var modelData
+                    anchors.verticalCenter: parent.verticalCenter
+                    checked: Wallpaper.mode === modelData.id
+                    text: modelData.text
+                    label: modelData.label
+                    onClicked: Wallpaper.setMode(modelData.id)
+                }
+            }
             ChipButton {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: Wallpaper.files.length > 1
+                visible: picker.n > 1
                 text: "󰒝  Random"
                 onClicked: {
                     Wallpaper.random();
@@ -110,48 +167,49 @@ Item {
 
         // ── the strip ───────────────────────────────────────────────────────
         Item {
+            id: strip
             width: parent.width
             height: picker.thumbH + picker.ring * 4
-            visible: Wallpaper.files.length > 0
+            visible: picker.n > 0
 
-            ListView {
-                id: list
+            PathView {
+                id: view
 
                 anchors.fill: parent
-                orientation: ListView.Horizontal
-                spacing: picker.gap
                 clip: true
                 focus: true
-                keyNavigationEnabled: false // keys are handled below, one wallpaper per press
-                boundsBehavior: Flickable.StopAtBounds
-                // the chosen one always sits in the middle; the row glides to it
-                highlightRangeMode: ListView.StrictlyEnforceRange
-                preferredHighlightBegin: (width - picker.thumbW) / 2
-                preferredHighlightEnd: (width + picker.thumbW) / 2
-                highlightMoveDuration: 220
-                highlightMoveVelocity: -1
-                // build (and decode) a few screens' worth either side, so nothing pops in
-                cacheBuffer: picker.thumbW * 8
-
-                model: ScriptModel {
-                    values: Wallpaper.files
+                model: picker.total
+                // cards one pitch apart along a straight line through the middle,
+                // running off both ends
+                pathItemCount: Math.max(1, Math.min(picker.total, picker.slots))
+                path: Path {
+                    startX: view.width / 2 - view.pathItemCount * picker.pitch / 2
+                    startY: view.height / 2
+                    PathLine {
+                        x: view.width / 2 + view.pathItemCount * picker.pitch / 2
+                        y: view.height / 2
+                    }
                 }
+                // the chosen one always sits in the middle; the strip glides to it
+                preferredHighlightBegin: 0.5
+                preferredHighlightEnd: 0.5
+                highlightRangeMode: PathView.StrictlyEnforceRange
+                highlightMoveDuration: picker.moveMs
+                interactive: picker.total > 1
+                dragMargin: height / 2       // drag it from anywhere on the strip
 
                 onCurrentIndexChanged: previewDelay.restart()
+                onDragStarted: picker.moved = true
 
                 Keys.onPressed: event => {
                     switch (event.key) {
                     case Qt.Key_H:
                     case Qt.Key_Backtab:
+                    case Qt.Key_Left:
                         picker.go(-1);
                         break;
                     case Qt.Key_L:
                     case Qt.Key_Tab:
-                        picker.go(1);
-                        break;
-                    case Qt.Key_Left:
-                        picker.go(-1);
-                        break;
                     case Qt.Key_Right:
                         picker.go(1);
                         break;
@@ -162,15 +220,15 @@ Item {
                         picker.go(5);
                         break;
                     case Qt.Key_Home:
-                        picker.go(-list.count);
+                        picker.goTo(0);
                         break;
                     case Qt.Key_End:
-                        picker.go(list.count);
+                        picker.goTo(picker.n - 1);
                         break;
                     case Qt.Key_Return:
                     case Qt.Key_Enter:
                     case Qt.Key_Space:
-                        picker.apply(list.currentIndex);
+                        picker.apply(picker.pick);
                         break;
                     default:
                         return; // Esc and the rest go on to the panel
@@ -181,93 +239,126 @@ Item {
                 delegate: Item {
                     id: card
 
-                    required property string modelData
                     required property int index
-                    readonly property bool chosen: ListView.isCurrentItem
-                    readonly property bool inUse: modelData === Wallpaper.current
-                    readonly property string thumb: Wallpaper.thumbUrl(modelData)
+                    readonly property int wall: picker.n ? index % picker.n : 0
+                    readonly property string path: Wallpaper.files[wall] ?? ""
+                    readonly property bool chosen: PathView.isCurrentItem
+                    readonly property bool inUse: path === Wallpaper.current
+                    readonly property string thumb: Wallpaper.thumbUrl(path)
+                    // cards fade out towards both ends of the strip
+                    readonly property real edge: {
+                        const c = x + width / 2;
+                        const d = Math.min(c, view.width - c);
+                        return Math.max(0, Math.min(1, (d + picker.thumbW * 0.1) / (picker.thumbW * 0.9)));
+                    }
 
                     width: picker.thumbW
-                    height: ListView.view ? ListView.view.height : 0
+                    height: strip.height
                     scale: chosen ? 1 : 0.84
                     opacity: chosen ? 1 : 0.5
 
                     Behavior on scale {
-                        NumberAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.anim.move }
+                        NumberAnimation { duration: Theme.ms(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.anim.move }
                     }
                     Behavior on opacity {
-                        NumberAnimation { duration: 180 }
+                        NumberAnimation { duration: Theme.ms(180) }
                     }
 
-                    // a lavender ring round the chosen one
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: picker.thumbW + picker.ring * 2
-                        height: picker.thumbH + picker.ring * 2
-                        radius: Theme.radius.lg + picker.ring
-                        color: "transparent"
-                        border.width: Math.max(2, Math.round(picker.ring * 0.7))
-                        border.color: Theme.colors.accent
-                        opacity: card.chosen ? 1 : 0
+                    Item {
+                        anchors.fill: parent
+                        opacity: card.edge
+                        visible: opacity > 0
 
-                        Behavior on opacity {
-                            NumberAnimation { duration: 180 }
-                        }
-                    }
-
-                    ClippingRectangle {
-                        anchors.centerIn: parent
-                        width: picker.thumbW
-                        height: picker.thumbH
-                        radius: Theme.radius.lg
-                        color: Theme.colors.surface
-
-                        Image {
-                            anchors.fill: parent
-                            // the cached thumbnail; the picture itself only if no thumbnailer is installed
-                            source: card.thumb || (Wallpaper.scanning ? "" : Wallpaper.url(card.modelData))
-                            sourceSize.width: Math.round(picker.thumbW * Screen.devicePixelRatio)
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            smooth: true
-                            opacity: status === Image.Ready ? 1 : 0
+                        // a lavender ring round the chosen one
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: picker.thumbW + picker.ring * 2
+                            height: picker.thumbH + picker.ring * 2
+                            radius: Theme.radius.lg + picker.ring
+                            color: "transparent"
+                            border.width: Math.max(2, Math.round(picker.ring * 0.7))
+                            border.color: Theme.colors.accent
+                            opacity: card.chosen ? 1 : 0
 
                             Behavior on opacity {
-                                NumberAnimation { duration: Theme.anim.fast }
+                                NumberAnimation { duration: Theme.ms(180) }
                             }
                         }
-                    }
 
-                    // the one you have now
-                    Rectangle {
-                        visible: card.inUse
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.rightMargin: Theme.rem(0.5)
-                        anchors.bottomMargin: (parent.height - picker.thumbH) / 2 + Theme.rem(0.5)
-                        width: Theme.rem(1.5)
-                        height: width
-                        radius: width / 2
-                        color: Theme.colors.accent
-
-                        StyledText {
+                        ClippingRectangle {
                             anchors.centerIn: parent
-                            text: "󰄬"
-                            color: Theme.colors.ink
-                            font.pixelSize: Theme.ui.small
+                            width: picker.thumbW
+                            height: picker.thumbH
+                            radius: Theme.radius.lg
+                            color: Theme.colors.surface
+
+                            Image {
+                                anchors.fill: parent
+                                // the cached thumbnail; the picture itself only if no thumbnailer is installed
+                                source: card.thumb || (Wallpaper.scanning || Wallpaper.missing[card.path] ? "" : Wallpaper.url(Wallpaper.picture(card.path)))
+                                sourceSize.width: Math.round(picker.thumbW * Screen.devicePixelRatio)
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                smooth: true
+                                opacity: status === Image.Ready ? 1 : 0
+
+                                Behavior on opacity {
+                                    NumberAnimation { duration: Theme.anim.fast }
+                                }
+                            }
+                        }
+
+                        // a video loop (Brook)
+                        Rectangle {
+                            visible: Wallpaper.isVideo(card.path)
+                            anchors.left: parent.left
+                            anchors.bottom: parent.bottom
+                            anchors.leftMargin: Theme.rem(0.5)
+                            anchors.bottomMargin: (parent.height - picker.thumbH) / 2 + Theme.rem(0.5)
+                            width: Theme.rem(1.5)
+                            height: width
+                            radius: width / 2
+                            color: Theme.alpha(Theme.colors.frame, 0.75)
+
+                            StyledText {
+                                anchors.centerIn: parent
+                                anchors.horizontalCenterOffset: 1
+                                text: "󰐊"
+                                color: Theme.colors.text
+                                font.pixelSize: Theme.ui.small
+                            }
+                        }
+
+                        // the one you have now
+                        Rectangle {
+                            visible: card.inUse
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.rightMargin: Theme.rem(0.5)
+                            anchors.bottomMargin: (parent.height - picker.thumbH) / 2 + Theme.rem(0.5)
+                            width: Theme.rem(1.5)
+                            height: width
+                            radius: width / 2
+                            color: Theme.colors.accent
+
+                            StyledText {
+                                anchors.centerIn: parent
+                                text: "󰄬"
+                                color: Theme.colors.ink
+                                font.pixelSize: Theme.ui.small
+                            }
                         }
                     }
 
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: picker.apply(card.index)
+                        onClicked: picker.apply(card.wall)
                     }
                 }
-
             }
 
-            // one wallpaper per scroll notch (clicks go through to the cards)
+            // one wallpaper per scroll notch (clicks and drags go through to the strip)
             MouseArea {
                 property real wheelAcc: 0
 
@@ -285,32 +376,11 @@ Item {
                     }
                 }
             }
-
-            // the row fades out at both ends
-            Rectangle {
-                width: Theme.rem(3)
-                height: parent.height
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Theme.colors.frame }
-                    GradientStop { position: 1; color: Theme.alpha(Theme.colors.frame, 0) }
-                }
-            }
-            Rectangle {
-                anchors.right: parent.right
-                width: Theme.rem(3)
-                height: parent.height
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Theme.alpha(Theme.colors.frame, 0) }
-                    GradientStop { position: 1; color: Theme.colors.frame }
-                }
-            }
         }
 
         // the chosen one's name, and how to drive it
         Item {
-            visible: Wallpaper.files.length > 0
+            visible: picker.n > 0
             width: parent.width
             height: Theme.rem(1.8 * Theme.ui.k)
 
@@ -331,10 +401,27 @@ Item {
             }
         }
 
+        // why Canopy isn't moving
+        Hint {
+            visible: Wallpaper.canopy && (Depth.status === "failed" || Depth.status === "missing") && Depth.message !== ""
+            text: Depth.message
+        }
+
+        // why Brook can't play
+        Hint {
+            visible: Wallpaper.brook && Wallpaper.brookBroken
+            text: "Brook needs the video player: sudo pacman -S qt6-multimedia-ffmpeg ffmpeg, then restart the shell (qs kill; qs -d -n)."
+        }
+
         Hint {
             visible: Wallpaper.files.length === 0
+            readonly property string where: Wallpaper.listDir.replace(Wallpaper.home, "~")
             text: Wallpaper.scanning ? "Looking for wallpapers…"
-                : `No pictures in ${Wallpaper.directory.replace(Wallpaper.home, "~")}. Put some there, or point Config.wallpaper.directory somewhere else.`
+                : Wallpaper.canopy
+                ? `No pictures in ${where} yet. Put the ones you want to move in depth there: portraits, anime art and landscapes work best.`
+                : Wallpaper.brook
+                ? `No videos in ${where} yet. Put video loops there (mp4, webm, mkv, mov); they play muted.`
+                : `No pictures in ${where}. Put some there, or point Config.wallpaper.directory somewhere else.`
         }
     }
 }

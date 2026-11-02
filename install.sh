@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# install.sh — set up this Quickshell desktop on Arch Linux + Hyprland.
+# install.sh — set up Pinecone (a Quickshell desktop) on Arch Linux + Hyprland.
 #
 #   From a clone of the repository:   ./install.sh
-#   Straight from GitHub:             curl -fsSL https://raw.githubusercontent.com/YOUR-USER/YOUR-REPO/main/install.sh | bash
-#                                     (set REPO below to your repository first)
+#   From the PineConeShell.tar:       tar -xf PineConeShell.tar && cd PineConeShell && ./install.sh
+#   Straight from GitHub:             curl -fsSL https://raw.githubusercontent.com/sudomimiick/PineConeShell/main/install.sh | bash
 #
 # What it does, asking before anything big:
-#   1. installs the packages it needs with pacman (only the missing ones)
+#   1. installs the packages it needs with pacman (only the missing ones), and
+#      offers HyprMod (Hyprland's own settings) from the AUR if you have yay or paru
 #   2. turns on Bluetooth, power profiles and (if nothing else manages your network) NetworkManager
 #   3. puts the shell in ~/.config/quickshell (your old one is moved to quickshell.bak-<date>),
-#      and any pictures in the repo's wallpapers/ folder in ~/Pictures/Wallpapers
+#      and makes ~/Pictures/Wallpapers/{Still,Brook,Canopy} (copying in anything in Wallpapers/)
 #   4. adds a small file to your Hyprland config that starts the shell and binds its keys
+#      (and, if you say yes, sets up the terminal: Alacritty, zsh, Starship — terminal/setup.sh)
 #   5. starts it, if you're in Hyprland right now
 #
 # Options:
@@ -24,14 +26,14 @@
 
 set -euo pipefail
 
-REPO="${QS_REPO:-https://github.com/YOUR-USER/YOUR-REPO.git}"
+REPO="${QS_REPO:-https://github.com/sudomimiick/PineConeShell.git}"
 BRANCH="${QS_BRANCH:-}" # empty = the repository's default branch
 
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 DEST="$CONFIG_HOME/quickshell"
 HYPR="$CONFIG_HOME/hypr"
-CLONE="$DATA_HOME/quickshell-desktop"
+CLONE="$DATA_HOME/PineConeShell"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 MARK="Quickshell desktop (install.sh)"
 
@@ -40,17 +42,30 @@ ITEMS=(shell.qml common services modules widgets scripts assets GUIDE.md)
 
 PACKAGES=(
     quickshell qt6-svg qt6-imageformats   # the shell (SVG/GIF/WebP avatars)
+    adwaita-icon-theme                    # app and notification icons (unless you have your own theme)
     ttf-jetbrains-mono-nerd               # its font and icons
     pipewire wireplumber                  # sound
     networkmanager network-manager-applet # Wi-Fi/VPN panel, "Network settings"
     bluez bluez-utils                     # Bluetooth
     upower brightnessctl                  # battery, brightness
     wl-clipboard libnotify grim           # screenshots, copying, notifications from scripts
+    xdg-utils desktop-file-utils          # opening files, and Grove's Default Apps
+    cliphist                              # clipboard history
+    hyprsunset                            # night light
+    glib2                                 # gdbus/gsettings: lock on suspend, tray "Close", dark/light for apps
     libvips                               # fast wallpaper thumbnails
-    hyprlock hyprpolkitagent              # lock screen, password prompts
+    hyprpolkitagent                       # password prompts (the lock screen is the shell's own)
     git curl
 )
-OPTIONAL=(satty) # draw on screenshots ("Annotate")
+# asked about one by one: "package|default answer|what it's for"
+OPTIONAL=(
+    "satty|no|draw on screenshots"
+    "python-onnxruntime-cpu|yes|Canopy, the depth wallpapers: depth maps, ~65 MB with its helpers"
+    "qt6-shadertools|yes|Canopy: builds its shader once"
+    "qt6-multimedia-ffmpeg|yes|Brook, the video wallpapers: the player"
+    "ffmpeg|yes|Brook: video thumbnails and stills"
+    "qt6ct|yes|Qt apps follow the dark/light switch"
+)
 
 YES=false
 PKGS=true
@@ -143,8 +158,10 @@ install_packages() {
         want+=(power-profiles-daemon)
     fi
 
-    for p in "${OPTIONAL[@]}"; do
-        if ! installed "$p" && ask "Also install $p (draw on screenshots)?" no; then
+    local entry def why
+    for entry in "${OPTIONAL[@]}"; do
+        IFS='|' read -r p def why <<<"$entry"
+        if ! installed "$p" && ask "Also install $p ($why)?" "$def"; then
             want+=("$p")
         fi
     done
@@ -165,6 +182,44 @@ install_packages() {
     else
         sudo pacman -S --needed --noconfirm "${missing[@]}"
     fi
+}
+
+# HyprMod (Hyprland's own settings app; Grove links to it) is only on the AUR.
+# Never builds anything without an AUR helper you already have.
+aur_extras() {
+    local helper=""
+    command -v paru >/dev/null && helper=paru
+    command -v yay >/dev/null && helper=${helper:-yay}
+    installed hyprmod && return 0
+    if [[ -z $helper ]]; then
+        note "HyprMod (settings for Hyprland itself) is on the AUR; install it with yay or paru if you want it."
+        return 0
+    fi
+    ask "Also install HyprMod from the AUR with $helper (settings for Hyprland itself)?" no || return 0
+    if $YES; then
+        $helper -S --needed --noconfirm hyprmod || warn "couldn't install hyprmod"
+    else
+        $helper -S --needed hyprmod </dev/tty || warn "couldn't install hyprmod"
+    fi
+}
+
+# Devices you also use with another computer (or the other OS of a dual boot)
+# often come back with a new pairing key; BlueZ refuses that by default, so they
+# won't reconnect until you forget and pair them again. Let them re-pair.
+bt_repairing() {
+    local conf=${BT_CONF:-/etc/bluetooth/main.conf}
+    [[ -f $conf ]] || return 0
+    grep -Eq '^[[:space:]]*JustWorksRepairing[[:space:]]*=[[:space:]]*always' "$conf" && return 0
+    ask "Let Bluetooth devices you also use elsewhere reconnect without pairing again?" yes || return 0
+    if grep -Eq '^[[:space:]]*JustWorksRepairing[[:space:]]*=' "$conf"; then
+        ${SUDO-sudo} sed -i -E 's/^[[:space:]]*JustWorksRepairing[[:space:]]*=.*/JustWorksRepairing = always/' "$conf"
+    elif grep -q '^\[General\]' "$conf"; then
+        ${SUDO-sudo} sed -i '0,/^\[General\]/s//[General]\nJustWorksRepairing = always/' "$conf"
+    else
+        printf '\n[General]\nJustWorksRepairing = always\n' | ${SUDO-sudo} tee -a "$conf" >/dev/null
+    fi
+    ${SUDO-sudo} systemctl try-restart bluetooth.service 2>/dev/null || true
+    say "Bluetooth: devices re-pair by themselves (JustWorksRepairing = always)"
 }
 
 # ── 2. services ─────────────────────────────────────────────────────────────
@@ -247,21 +302,44 @@ install_files() {
         say "Installed the shell in ${DEST/#$HOME/\~}"
     fi
     chmod +x "$DEST"/scripts/*.sh 2>/dev/null || true
+    # app icons: your GTK icon theme, if you have one
+    if ! $LINK; then
+        local theme
+        theme=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'")
+        if [[ -n $theme && ( -d /usr/share/icons/$theme || -d $HOME/.local/share/icons/$theme || -d $HOME/.icons/$theme ) ]]; then
+            sed -i "1s|^//@ pragma IconTheme .*|//@ pragma IconTheme $theme|" "$DEST/shell.qml"
+            note "Icons: $theme"
+        fi
+    fi
+    # Canopy's shader (the shell would also build it on first use)
+    if [[ -x $DEST/scripts/build-shaders.sh ]] && sh "$DEST/scripts/build-shaders.sh" --if-needed >/dev/null 2>&1; then
+        note "Built Canopy's shader."
+    fi
 }
 
-# the repo's wallpapers/ folder → ~/Pictures/Wallpapers (never overwriting yours)
+# ~/Pictures/Wallpapers/{Still,Canopy,Brook}, plus anything in the tar's
+# Wallpapers/<kind> (or an old repo's wallpapers/ → Still). Never overwrites yours.
 install_wallpapers() {
-    local walls="$HOME/Pictures/Wallpapers" f n=0
-    mkdir -p "$walls"
-    [[ -d $SRC/wallpapers ]] || return 0
-    while IFS= read -r -d '' f; do
-        if [[ ! -e $walls/$(basename "$f") ]]; then
-            cp "$f" "$walls/"
-            n=$((n + 1))
-        fi
-    done < <(find "$SRC/wallpapers" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
-        -o -iname '*.webp' -o -iname '*.bmp' -o -iname '*.jxl' -o -iname '*.avif' \) -print0)
+    local walls="$HOME/Pictures/Wallpapers" f n=0 kind from
+    # an Interactive folder from an older version becomes Canopy. (The shell itself
+    # moves pictures left loose in Wallpapers into Still, once.)
+    [[ -d $walls/Interactive && ! -e $walls/Canopy ]] && mv -- "$walls/Interactive" "$walls/Canopy"
+    mkdir -p "$walls/Still" "$walls/Canopy" "$walls/Brook"
+    for kind in Still Canopy Brook; do
+        local sources=("$SRC/Wallpapers/$kind")
+        [[ $kind == Still ]] && sources+=("$SRC/wallpapers")
+        for from in "${sources[@]}"; do
+            [[ -d $from ]] || continue
+            while IFS= read -r -d '' f; do
+                if [[ ! -e $walls/$kind/$(basename "$f") && ! -e $walls/$(basename "$f") ]]; then
+                    cp "$f" "$walls/$kind/"
+                    n=$((n + 1))
+                fi
+            done < <(find "$from" -maxdepth 1 -type f ! -name '.*' -print0)
+        done
+    done
     ((n == 0)) || say "Copied $n wallpaper(s) to ~/Pictures/Wallpapers"
+    note "Wallpapers: pictures in ~/Pictures/Wallpapers/Still, videos in Brook, depth pictures in Canopy."
 }
 
 # ── 4. Hyprland ─────────────────────────────────────────────────────────────
@@ -299,13 +377,27 @@ setup_hyprland() {
     fi
 
     # other bars and notification daemons would fight with this one (comments don't count)
-    local others='waybar|mako|dunst|swaync|hyprpanel|ags|eww|fnott|hyprpaper|swww|swww-daemon|swaybg|wpaperd|mpvpaper'
+    local others='waybar|mako|dunst|swaync|hyprpanel|ags|eww|fnott|hyprpaper|swww|swww-daemon|swaybg|wpaperd|mpvpaper|hypridle|swayidle'
     clash=$(grep -rhE "($others)" "$HYPR" --include='*.lua' --include='*.conf' 2>/dev/null |
         grep -vE '^[[:space:]]*(--|#)' | grep -oE "\b($others)\b" | sort -u | tr '\n' ' ' || true)
     if [[ -n $clash ]]; then
         warn "Your Hyprland config also starts: ${clash}— take those out."
         note "A second bar sits on top of this one, another notification daemon takes notifications away from it,"
-        note "and another wallpaper tool fights the shell's own wallpaper (pick yours with SUPER+SHIFT+W)."
+        note "another wallpaper tool fights the shell's own wallpaper (pick yours with SUPER+SHIFT+W),"
+        note "and another idle daemon would lock the screen a second time (the shell locks it itself)."
+    fi
+}
+
+# Alacritty + zsh + Starship (terminal/setup.sh): only when asked, as it
+# replaces ~/.zshrc and your login shell (keeping backups)
+setup_terminal() {
+    [[ -x $SRC/terminal/setup.sh ]] || return 0
+    $PKGS || return 0
+    ask "Set up the terminal too (Alacritty with zsh, the Starship prompt, autocomplete)?" no || return 0
+    if $YES; then
+        bash "$SRC/terminal/setup.sh" -y || warn "the terminal setup stopped early (run terminal/setup.sh again)"
+    else
+        bash "$SRC/terminal/setup.sh" </dev/tty || warn "the terminal setup stopped early (run terminal/setup.sh again)"
     fi
 }
 
@@ -357,18 +449,21 @@ main() {
         return
     fi
     preflight
-    say "${B}Quickshell desktop${N} — installing for $(id -un)"
+    say "${B}Pinecone${N} — installing for $(id -un)"
     $PKGS && install_packages
     $PKGS && enable_services
+    $PKGS && bt_repairing
+    $PKGS && aur_extras
     find_source
     install_files
     install_wallpapers
     $HYPRCFG && setup_hyprland
+    setup_terminal
     start_shell
     printf '\n'
     say "Done. Keys: SUPER+D apps · SUPER+N notifications · SUPER+W battery & Wi-Fi · SUPER+A display & sound"
-    note "SUPER+SHIFT+W wallpapers · SUPER+Esc power menu · Print screenshot"
-    note "Settings live in ${DEST/#$HOME/\~}/common/Config.qml (behaviour) and Theme.qml (looks); GUIDE.md explains them."
+    note "SUPER+SHIFT+W wallpapers · SUPER+L lock · SUPER+Esc power menu · Print screenshot"
+    note "Settings: open Grove from the launcher (search \"Settings\"). Deeper tweaks: ${DEST/#$HOME/\~}/GUIDE.md"
 }
 
 main

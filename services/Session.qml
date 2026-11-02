@@ -73,6 +73,11 @@ Singleton {
             Hypr.exit();
             return;
         }
+        // Pinecone's lock screen, unless you've named another locker
+        if (id === "lock" && !c.lock.length) {
+            Lock.lock();
+            return;
+        }
         const cmd = { lock: c.lock, suspend: c.suspend, hibernate: c.hibernate, reboot: c.reboot, poweroff: c.poweroff }[id];
         if (cmd && cmd.length)
             Quickshell.execDetached(cmd);

@@ -48,10 +48,17 @@ Singleton {
         readonly property int xl: root.rem(1.4)
     }
 
+    // Grove → General → Animations: Config.general.animations stretches or
+    // shrinks every UI animation (1 = as designed, 0 = off).
+    function ms(v) {
+        return Math.max(1, Math.round(v * root.anim.k));
+    }
+
     readonly property QtObject anim: QtObject {
-        readonly property int fast: 150
-        readonly property int normal: 260
-        readonly property int slow: 420
+        readonly property real k: Config.general.animations
+        readonly property int fast: root.ms(150)
+        readonly property int normal: root.ms(260)
+        readonly property int slow: root.ms(420)
         // Material 3 motion curves, for Easing.BezierSpline:
         // things arriving (decelerate hard, settle softly) …
         readonly property var enter: [0.05, 0.7, 0.1, 1, 1, 1]
@@ -79,23 +86,48 @@ Singleton {
     // sparingly: lavender for "selected / active", and blue, green, amber and
     // rose for state. Hex with alpha is #AARRGGBB.
 
+    // With a moving wallpaper (Canopy, Brook), the bar, its panels, the
+    // power menu, the pop-up and the launcher let it show through. The wallpaper
+    // service sets `glass`; `fill` eases from solid (1) to Config.wallpaper.glass.
+    property bool glass: false
+    property real glassT: 0
+    readonly property real fill: 1 - (1 - Config.wallpaper.glass) * glassT
+
+    NumberAnimation {
+        id: glassFade
+        target: root
+        property: "glassT"
+        duration: root.anim.slow
+        easing.type: Easing.InOutQuad
+    }
+    onGlassChanged: {
+        glassFade.to = root.glass ? 1 : 0;
+        glassFade.restart();
+    }
+
+    // Dark or light: set by the Appearance service (Config.appearance.style).
+    property bool light: false
+
     readonly property QtObject colors: QtObject {
-        readonly property color frame: "#0d0d10"       // the bar and everything that grows out of it
-        readonly property color base: "#f20f0f12"      // floating glass: popups, launcher, screenshot chips
-        readonly property color surface: "#16161a"     // cards inside panels
-        readonly property color raised: "#202026"      // hover, chips, slider tracks
-        readonly property color overlay: "#f216161a"   // small floating bits (countdown pill, tooltips)
-        readonly property color border: "#12ffffff"    // hairline, 7% white
+        //                                            light        dark
+        readonly property color frame: root.light ? "#f3f3f6" : "#0d0d10"       // the bar and everything that grows out of it
+        readonly property color frameFill: root.alpha(frame, Config.wallpaper.glassBar ? root.fill : 1)  // …as drawn (see-through with Canopy and Brook)
+        readonly property color base: root.light ? "#f2f7f7fa" : "#f20f0f12"    // floating glass: popups, launcher, screenshot chips
+        readonly property color launcherFill: root.alpha(base, base.a * (Config.wallpaper.glassLauncher ? root.fill : 1)) // the launcher's box, as drawn
+        readonly property color surface: root.light ? "#e9e9ee" : "#16161a"     // cards inside panels
+        readonly property color raised: root.light ? "#dcdce3" : "#202026"      // hover, chips, slider tracks
+        readonly property color overlay: root.light ? "#f2ececf1" : "#f216161a" // small floating bits (countdown pill, tooltips)
+        readonly property color border: root.light ? "#1a000000" : "#12ffffff"  // hairline
 
-        readonly property color text: "#ececf0"
-        readonly property color subtext: "#9b9ba6"
-        readonly property color faint: "#56565f"
-        readonly property color ink: "#121218"         // text on a light fill
+        readonly property color text: root.light ? "#1c1c22" : "#ececf0"
+        readonly property color subtext: root.light ? "#5b5b67" : "#9b9ba6"
+        readonly property color faint: root.light ? "#9a9aa5" : "#56565f"
+        readonly property color ink: root.light ? "#ffffff" : "#121218"         // text on an accent fill
 
-        readonly property color accent: "#b4a7e0"      // lavender: selection, active workspace, today, switches
-        readonly property color blue: "#92acd6"        // connected things: Wi-Fi, Bluetooth
-        readonly property color green: "#9dc6a7"       // good news: a VPN that is on
-        readonly property color warn: "#dcb87f"        // amber: battery low, urgent workspace
-        readonly property color critical: "#e08f8f"    // rose: critical notification, battery very low, shut down
+        readonly property color accent: root.light ? "#6c5cb5" : "#b4a7e0"      // lavender: selection, active workspace, today, switches
+        readonly property color blue: root.light ? "#3c6cb0" : "#92acd6"        // connected things: Wi-Fi, Bluetooth
+        readonly property color green: root.light ? "#3d8752" : "#9dc6a7"       // good news: a VPN that is on
+        readonly property color warn: root.light ? "#a3700c" : "#dcb87f"        // amber: battery low, urgent workspace
+        readonly property color critical: root.light ? "#bf4545" : "#e08f8f"    // rose: critical notification, battery very low, shut down
     }
 }

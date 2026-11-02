@@ -71,6 +71,10 @@ Item {
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
 
+            Scroller {
+                view: list
+            }
+
             Column {
                 id: nets
                 width: list.width

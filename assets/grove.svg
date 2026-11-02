@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Grove, Pinecone's settings app: three small trees on a dark tile -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="#16161a"/>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="15.5" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+  <path d="M20 17 L30 33 H25 L32 44 H8 L15 33 H10 Z" fill="#9dc6a7" fill-opacity="0.75"/>
+  <path d="M44 17 L54 33 H49 L56 44 H32 L39 33 H34 Z" fill="#9dc6a7" fill-opacity="0.75"/>
+  <path d="M32 10 L43 28 H37.5 L45.5 41 H18.5 L26.5 28 H21 Z" fill="#b4a7e0"/>
+  <rect x="30" y="41" width="4" height="9" rx="1.5" fill="#b4a7e0"/>
+  <rect x="18.5" y="44" width="3" height="6" rx="1.2" fill="#9dc6a7" fill-opacity="0.75"/>
+  <rect x="42.5" y="44" width="3" height="6" rx="1.2" fill="#9dc6a7" fill-opacity="0.75"/>
+</svg>

@@ -1,0 +1,70 @@
+# The prompt (Starship): one pill — you and the folder (and git, inside a
+# repository), a teal arrow, the time — then ❯, red after a failed command.
+#
+#    note  ~/Projects/pinecone   main !1  13:29  ❯
+#
+# Colours: the palette at the bottom. Every module: https://starship.rs/config/
+
+add_newline = true
+palette = "pinecone"
+
+format = """
+[](fg:pill)\
+$username\
+$directory\
+$git_branch\
+$git_status\
+[](fg:pill bg:arrow)\
+[](fg:arrow bg:clock)\
+$time\
+[](fg:clock)\
+$cmd_duration\
+$character"""
+
+[username]
+show_always = true
+style_user = "bg:pill fg:text"
+style_root = "bg:pill fg:red"
+format = "[ $user  ]($style)"
+
+[directory]
+style = "bg:pill fg:text"
+format = "[$path$read_only ]($style)"
+truncation_length = 3
+truncation_symbol = "…/"
+read_only = " 󰌾"
+home_symbol = "~"
+
+[git_branch]
+symbol = " "
+style = "bg:pill fg:lavender"
+format = "[ $symbol$branch ]($style)"
+
+[git_status]
+style = "bg:pill fg:amber"
+format = "[($all_status$ahead_behind )]($style)"
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "bg:clock fg:clocktext"
+format = "[ $time ]($style)"
+
+[cmd_duration]
+min_time = 2000
+format = " [ $duration](fg:muted)"
+
+[character]
+success_symbol = " [❯](bold fg:arrow)"
+error_symbol = " [❯](bold fg:red)"
+
+[palettes.pinecone]
+pill = "#3a3d47"
+text = "#d9dbe1"
+arrow = "#3fb6ae"
+clock = "#2d6e8e"
+clocktext = "#e6f1f5"
+lavender = "#b4a7e0"
+amber = "#dcb87f"
+red = "#e08f8f"
+muted = "#9b9ba6"

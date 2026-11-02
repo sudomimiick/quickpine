@@ -1,3 +1,7 @@
+//@ pragma IconTheme Adwaita
+// ↑ the icon theme for app icons in notifications, the tray and the launcher
+//   (Papirus-Dark, breeze-dark, …: any folder in /usr/share/icons). The
+//   installer sets it to your GTK icon theme. Must stay the first line.
 import QtQuick
 import Quickshell
 import qs.common
@@ -8,6 +12,9 @@ import qs.modules.launcher
 import qs.modules.frame
 import qs.modules.osd
 import qs.modules.wallpaper
+import qs.modules.acorn
+import qs.modules.grove
+import qs.modules.lock
 
 ShellRoot {
     // ── first: what you see the moment you log in ───────────────────────────
@@ -15,6 +22,10 @@ ShellRoot {
     // built before the first frame, the sooner the wallpaper and bar appear.
     Wallpapers {}
     Frames {}
+    // up from the start: a shell restarted on a locked session takes the lock back at once
+    LockScreen {}
+    // whether the bar is see-through is known before its first frame
+    readonly property bool glass: Appearance.glass
 
     // ── then, a moment later, everything that waits for you to do something ─
     LazyLoader {
@@ -26,12 +37,14 @@ ShellRoot {
             // and they all register the global shortcuts Hyprland binds to.
             // (Audio, Brightness: volume/brightness keys; Osd: the pop-up;
             // DisplayScale: puts your remembered scale back)
-            readonly property var services: [Notifs, Screenshot, Scaling, Launcher, Drawers, Session, Audio, Brightness, Osd, DisplayScale, Wallpaper]
+            readonly property var services: [Notifs, Screenshot, Scaling, Launcher, Drawers, Session, Audio, Brightness, Osd, DisplayScale, Wallpaper, Acorn, Grove, Idle, Appearance, NightLight, Clipboard, DefaultApps]
 
             OsdWindows {}
             NotificationPopups {}
             ScreenshotOverlay {}
             AppLauncher {}
+            AcornWindow {}
+            GroveWindow {}
         }
     }
 

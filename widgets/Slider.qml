@@ -12,6 +12,7 @@ Item {
     property real value: 0
     property real to: 1
     property bool dim: false              // muted: grey instead of lavender
+    property color trackColor: Theme.colors.raised   // the empty part (lighter where the background is lighter)
     property real stepSize: 0             // 0 = continuous
     readonly property real frac: Math.max(0, Math.min(1, value / to))
     readonly property real shown: area.pressed ? slider.snap(area.live) : frac
@@ -35,7 +36,7 @@ Item {
         width: parent.width
         height: Theme.rem(0.36)
         radius: height / 2
-        color: Theme.colors.raised
+        color: slider.trackColor
 
         Rectangle {
             width: Math.max(track.height, track.width * slider.shown)
@@ -52,6 +53,8 @@ Item {
         height: width
         radius: width / 2
         color: slider.dim ? Theme.colors.subtext : "#ffffff"
+        border.width: Theme.light ? 1 : 0
+        border.color: Theme.colors.border
         scale: area.pressed || area.containsMouse ? 1.15 : 1
 
         Behavior on scale {

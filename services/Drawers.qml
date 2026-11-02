@@ -10,6 +10,7 @@ import Quickshell.Hyprland
 //   "network"  battery and power profile, Wi-Fi, Ethernet, VPNs
 //   "controls" brightness, display scale, sound, Bluetooth
 //   "wallpaper" the wallpaper picker (no icon: SUPER+SHIFT+W)
+//   "clipboard" clipboard history (the clipboard icon)
 //
 //   qs ipc call drawers toggle network
 //   hl.bind("SUPER + N", hl.dsp.global("quickshell:notifications"))
@@ -22,7 +23,7 @@ Singleton {
     property real anchorX: -1         // centre of the icon it hangs from; -1 = the bar decides
 
     // the panels there are
-    readonly property var available: ["centre", "network", "controls", "wallpaper"]
+    readonly property var available: ["centre", "network", "controls", "wallpaper", "clipboard"]
 
     function has(name) {
         return root.available.includes(name);

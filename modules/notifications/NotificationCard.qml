@@ -10,8 +10,9 @@ import qs.services
 import qs.widgets
 
 // One notification card.
-//   left click   → close it
-//   right click  → open it (the app's default action, else focus or launch the app)
+//   left click   → open it: the app's own "open" action (Firefox switches to the
+//                  tab that sent it), and its window comes forward on its workspace
+//   right click  → close it
 //   middle click → slide every popup into history
 //   hover        → pauses the countdown
 Item {
@@ -25,11 +26,15 @@ Item {
     readonly property int timeout: history ? 0 : Notifs.timeoutFor(entry)
     readonly property bool hovered: hover.hovered
 
-    readonly property string iconSrc: resolve(entry.appIcon) || resolve(entry.appName.toLowerCase())
+    // the app's icon: the one it sent, else its desktop entry's, else a good guess
+    // from its name (Firefox, Discord, …); a bell when nothing fits
+    readonly property string iconSrc: resolve(entry.appIcon) || resolve(appEntry?.icon ?? "") || resolve(entry.appName.toLowerCase())
+    readonly property var appEntry: (entry.desktopEntry ? DesktopEntries.byId(entry.desktopEntry) : null)
+        ?? (entry.appName ? DesktopEntries.heuristicLookup(entry.appName) : null)
     readonly property string imageSrc: resolve(entry.image)
     readonly property bool hasImage: imageSrc !== "" && avatar.status !== Image.Error
-    // screenshots get a real preview instead of a small thumbnail
-    readonly property bool wide: hasImage && /screenshot/i.test(entry.appName)
+    // screenshots: a wider thumbnail, same height as any other card
+    readonly property bool shot: hasImage && /screenshot/i.test(entry.appName)
 
     // Action buttons; "default" isn't shown because right click runs it.
     readonly property var buttons: {
@@ -49,12 +54,16 @@ Item {
     height: implicitHeight
 
     // Icon name, absolute path or URL → something Image can load ("" if nothing).
+    // A picture sent as a file path arrives as "image://icon//path/to/file": read
+    // that file directly, at full quality (the icon provider would squash it).
     function resolve(src) {
         if (!src)
             return "";
+        if (src.startsWith("image://icon//"))
+            src = src.slice("image://icon/".length);
         if (src.startsWith("/"))
-            return "file://" + src;
-        if (src.includes("://"))
+            return "file://" + src.split("/").map(s => encodeURIComponent(s)).join("/");
+        if (src.includes("://") || src.startsWith("file:"))
             return src;
         return Quickshell.iconPath(src, true);
     }
@@ -117,7 +126,7 @@ Item {
         enabled: !card.entry.gone
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: event => {
-            if (event.button === Qt.RightButton)
+            if (event.button === Qt.LeftButton)
                 Notifs.open(card.entry);
             else if (event.button === Qt.MiddleButton) {
                 if (!card.history)
@@ -185,13 +194,13 @@ Item {
             Item {
                 id: visual
                 Layout.alignment: Qt.AlignTop
-                Layout.preferredWidth: Theme.rem(2.75)
+                Layout.preferredWidth: card.shot ? Math.round(Theme.rem(2.75) * 16 / 9) : Theme.rem(2.75)
                 Layout.preferredHeight: Theme.rem(2.75)
 
                 // The notification's own picture (avatar, album art, thumbnail).
                 ClippingRectangle {
                     anchors.fill: parent
-                    visible: card.hasImage && !card.wide
+                    visible: card.hasImage
                     radius: Theme.radius.md
                     color: Theme.colors.overlay
 
@@ -201,14 +210,18 @@ Item {
                         source: card.imageSrc
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
-                        sourceSize: Qt.size(width * 2, height * 2)
+                        smooth: true
+                        mipmap: true
+                        // decode at twice the tile's size (both sides, or the icon
+                        // provider makes it 2×2); a screenshot by its width only
+                        sourceSize: card.shot ? Qt.size(Math.max(1, width * 2), 0) : Qt.size(Math.max(1, width * 2), Math.max(1, height * 2))
                     }
                 }
 
-                // No picture: the app icon on a tinted tile (or its first letter).
+                // No picture: the app icon on a tinted tile (or a bell).
                 Rectangle {
                     anchors.fill: parent
-                    visible: !card.hasImage || card.wide
+                    visible: !card.hasImage
                     radius: Theme.radius.md
                     color: Theme.colors.raised
 
@@ -223,16 +236,15 @@ Item {
                     StyledText {
                         anchors.centerIn: parent
                         visible: card.iconSrc === ""
-                        text: (card.entry.appName || "?").charAt(0).toUpperCase()
-                        color: Theme.colors.text
-                        font.pixelSize: Math.round(parent.width * 0.45)
-                        font.weight: Font.Bold
+                        text: "󰂚"
+                        color: card.accent
+                        font.pixelSize: Math.round(parent.width * 0.5)
                     }
                 }
 
                 // Picture + icon: the icon becomes a small badge.
                 Rectangle {
-                    visible: card.hasImage && !card.wide && card.iconSrc !== ""
+                    visible: card.hasImage && card.iconSrc !== ""
                     width: Theme.rem(1.25)
                     height: width
                     radius: width / 2
@@ -284,24 +296,6 @@ Item {
                     elide: Text.ElideRight
                     onLinkActivated: link => Qt.openUrlExternally(link)
                 }
-            }
-        }
-
-        // screenshot preview
-        ClippingRectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(Theme.rem(11), width * (preview.implicitWidth > 0 ? preview.implicitHeight / preview.implicitWidth : 0.5625))
-            visible: card.wide
-            radius: Theme.radius.md
-            color: Theme.colors.overlay
-
-            Image {
-                id: preview
-                anchors.fill: parent
-                source: card.wide ? card.imageSrc : ""
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                sourceSize.width: Math.round(parent.width * 2)
             }
         }
 
