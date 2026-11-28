@@ -29,8 +29,8 @@ PanelWindow {
     visible: Config.launcher.persistent || shown
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    implicitWidth: sized ? box.width : 1
-    implicitHeight: sized ? box.height : 1
+    implicitWidth: box.width
+    implicitHeight: box.height
     mask: Region {
         item: win.shown ? box : null
     }
