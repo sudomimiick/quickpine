@@ -30,7 +30,7 @@ hl.window_rule({ match = { class = "^org\\.quickshell$" }, float = true, center 
 
 local mod = "SUPER"
 
-hl.bind(mod .. " + D",      hl.dsp.global("quickshell:launcher"),      { description = "App launcher" })
+hl.bind(mod .. " + space",      hl.dsp.global("quickshell:launcher"),      { description = "App launcher" })
 hl.bind(mod .. " + N",      hl.dsp.global("quickshell:notifications"), { description = "Calendar and notifications" })
 hl.bind(mod .. " + W",      hl.dsp.global("quickshell:network"),       { description = "Battery, Wi-Fi and VPN" })
 hl.bind(mod .. " + A",      hl.dsp.global("quickshell:controls"),      { description = "Display, sound and Bluetooth" })

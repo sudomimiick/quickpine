@@ -70,7 +70,7 @@ the installer points them out.
 
 | Key | |
 | --- | --- |
-| `SUPER + D` | app launcher |
+| `SUPER + Space` | app launcher |
 | `SUPER + N` | calendar and notifications |
 | `SUPER + W` | battery, Wi-Fi and VPN |
 | `SUPER + A` | display, sound and Bluetooth |
