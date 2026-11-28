@@ -1,4 +1,4 @@
-# Changing Pinecone — a guide for future you
+# Changing QuickPine — a guide for future you
 
 Everything here is a small edit to a text file. Quickshell watches its files and
 reloads the moment you save, so you see each change straight away.
@@ -46,7 +46,7 @@ these numbers by small steps, like 0.1–0.3 at a time.
 Every setting has a comment next to it. The rest of this guide is recipes.
 
 Many of them are in **Grove** too, the settings app (launcher → "Grove"). What
-you set there goes in `~/.config/pinecone/settings.json` and wins over
+you set there goes in `~/.config/quickpine/settings.json` and wins over
 Config.qml's value; the ↺ button on a row in Grove (or deleting the line) goes
 back to Config.qml's. Hyprland's own settings: HyprMod (`yay -S hyprmod`).
 
@@ -244,7 +244,7 @@ Screenshots are commands rather than names: `qs ipc call screenshot region`
   round the subject, so the world behind it shifts with the cursor, nearer things
   a little against it, and the subject barely moves (as in NextKde). It only
   moves on a workspace with no windows, or only windows from `depth.apps`
-  (Alacritty), and never under a fullscreen window; otherwise it eases back to a
+  (kitty by default), and never under a fullscreen window; otherwise it eases back to a
   still picture and costs nothing. Tune it in `Config.wallpaper.depth`:
   `swing` (degrees; how far), `vertical`, `subjectMove`, `zoom`, `smoothing` (how
   softly it follows), `sensitivity`, `invert`, `idle: "centre"` (drift back when the
@@ -365,36 +365,6 @@ Screenshots are commands rather than names: `qs ipc call screenshot region`
 
 ---
 
-## The terminal — `terminal/` in the repo
-
-`terminal/setup.sh` (or yes to the question in `install.sh`) sets up Alacritty, zsh
-and Starship. Run it again any time to put the repo's versions back; whatever it
-replaces is kept as `<file>.bak-<date>`.
-
-| File | What's in it |
-| --- | --- |
-| `~/.zshrc` | history, completion, keys, the tools below. **Don't edit it** — put your own things in `~/.zshrc.local` |
-| `~/.zshrc.local` | yours: aliases, `export`s, PATH. It starts with what was in your `.bashrc` |
-| `~/.config/starship.toml` | the prompt: its colours are the `[palettes.pinecone]` block at the bottom |
-| `~/.config/alacritty/alacritty.toml` | font, size (`size = 11.5`), padding, see-through (`opacity`), cursor, keys |
-| `~/.config/alacritty/pinecone-colors.toml` | written by the dark/light switch — change `assets/alacritty/dark.toml` / `light.toml` in the shell instead |
-
-- **In zsh**: Tab completes (Tab again: a menu to arrow through), → or Ctrl+Space
-  takes the grey suggestion, ↑/↓ search history by what you've typed, Ctrl+R searches
-  all of it, Ctrl+T picks a file, Alt+C jumps to a folder, `z proj` jumps to a
-  folder you've visited, a folder's name alone `cd`s into it. `ls`, `ll`, `la`, `lt`
-  are eza (icons, git status); `cat` is bat (colours); man pages are coloured.
-- **The prompt**: user and folder on grey, a teal arrow, the time on blue; git branch
-  and status appear inside a repository, the duration after anything that took 2 s+,
-  and the ❯ turns red after a failed command. Every module: https://starship.rs/config/
-- **Back to bash**: `chsh -s /bin/bash`, and delete the `[terminal.shell]` lines in
-  `alacritty.toml`. Bash gets the same prompt already.
-- **Another terminal (kitty, foot…)**: the zsh and Starship parts work in any of them;
-  only the colours are Alacritty's.
-- **Alacritty as the launcher's terminal** (for `>` commands): `Config.launcher.terminal`.
-
----
-
 ## Grove — adding your own setting
 
 Every row in Grove is one line in `modules/grove/Pages.qml`, and every setting is
@@ -416,7 +386,7 @@ one `Settings.pick(...)` in `common/Config.qml`. To add one:
 4. Add words people might search for to the page's `keywords`.
 
 Grove saves only what differs from Config.qml's default, in
-`~/.config/pinecone/settings.json`; the ↺ on a row (or deleting the line) goes back.
+`~/.config/quickpine/settings.json`; the ↺ on a row (or deleting the line) goes back.
 
 ---
 
@@ -485,8 +455,6 @@ modules/launcher/, notifications/, screenshot/
 widgets/                  Slider, Toggle, BatteryIcon, StyledText, PillButton
 scripts/                  helpers: wallpaper thumbnails, depth.py (Canopy), theme.sh (dark/light),
                           clipboard.sh, default-apps.sh, tray-close.sh, screenshot notifications
-assets/alacritty/         the terminal's dark and light colours
-terminal/                 (repo only) the terminal setup: setup.sh, zshrc, starship.toml, alacritty.toml
 assets/                   the chibi
 hypr/                     the Hyprland files the installer sets up (keys, autostart)
 ```

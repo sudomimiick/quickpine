@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
-# install.sh — set up Pinecone (a Quickshell desktop) on Arch Linux + Hyprland.
+# install.sh — set up QuickPine (a Quickshell desktop) on Arch Linux + Hyprland.
 #
 #   From a clone of the repository:   ./install.sh
-#   From the PineConeShell.tar:       tar -xf PineConeShell.tar && cd PineConeShell && ./install.sh
-#   Straight from GitHub:             curl -fsSL https://raw.githubusercontent.com/sudomimiick/PineConeShell/main/install.sh | bash
+#   From the quickpine.tar:       tar -xf quickpine.tar && cd quickpine && ./install.sh
+#   Straight from GitHub:             curl -fsSL https://raw.githubusercontent.com/sudomimiick/quickpine/main/install.sh | bash
 #
 # What it does, asking before anything big:
 #   1. installs the packages it needs with pacman (only the missing ones), and
 #      offers HyprMod (Hyprland's own settings) from the AUR if you have yay or paru
 #   2. turns on Bluetooth, power profiles and (if nothing else manages your network) NetworkManager
 #   3. puts the shell in ~/.config/quickshell (your old one is moved to quickshell.bak-<date>),
-#      and makes ~/Pictures/Wallpapers/{Still,Brook,Canopy} (copying in anything in Wallpapers/)
+#      makes ~/Pictures/Wallpapers/{Still,Brook,Canopy} (copying in the default wallpaper and
+#      anything else in Wallpapers/), and offers the aesthetic-wallpapers collection
 #   4. adds a small file to your Hyprland config that starts the shell and binds its keys
-#      (and, if you say yes, sets up the terminal: Alacritty, zsh, Starship — terminal/setup.sh)
 #   5. starts it, if you're in Hyprland right now
 #
 # Options:
 #   -y, --yes        don't ask; take the defaults
 #   --no-packages    leave pacman alone (install the dependencies yourself)
 #   --no-hypr        don't touch your Hyprland config
+#   --wallpaper-pack also download the aesthetic-wallpapers collection (asked about otherwise)
 #   --link           make ~/.config/quickshell a link to the clone (update with git pull)
 #   --repo URL       clone this repository instead of the one below
 #   --uninstall      remove the shell and put your old config back
@@ -26,14 +27,14 @@
 
 set -euo pipefail
 
-REPO="${QS_REPO:-https://github.com/sudomimiick/PineConeShell.git}"
+REPO="${QS_REPO:-https://github.com/sudomimiick/quickpine.git}"
 BRANCH="${QS_BRANCH:-}" # empty = the repository's default branch
 
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 DEST="$CONFIG_HOME/quickshell"
 HYPR="$CONFIG_HOME/hypr"
-CLONE="$DATA_HOME/PineConeShell"
+CLONE="$DATA_HOME/quickpine"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 MARK="Quickshell desktop (install.sh)"
 
@@ -71,6 +72,7 @@ YES=false
 PKGS=true
 HYPRCFG=true
 LINK=false
+WALLPAPER_PACK=false
 UNINSTALL=false
 
 # ── output ──────────────────────────────────────────────────────────────────
@@ -111,6 +113,7 @@ while (($#)); do
     -y | --yes) YES=true ;;
     --no-packages) PKGS=false ;;
     --no-hypr) HYPRCFG=false ;;
+    --wallpaper-pack) WALLPAPER_PACK=true ;;
     --link) LINK=true ;;
     --repo)
         [[ $# -ge 2 ]] || die "--repo needs a URL"
@@ -201,25 +204,6 @@ aur_extras() {
     else
         $helper -S --needed hyprmod </dev/tty || warn "couldn't install hyprmod"
     fi
-}
-
-# Devices you also use with another computer (or the other OS of a dual boot)
-# often come back with a new pairing key; BlueZ refuses that by default, so they
-# won't reconnect until you forget and pair them again. Let them re-pair.
-bt_repairing() {
-    local conf=${BT_CONF:-/etc/bluetooth/main.conf}
-    [[ -f $conf ]] || return 0
-    grep -Eq '^[[:space:]]*JustWorksRepairing[[:space:]]*=[[:space:]]*always' "$conf" && return 0
-    ask "Let Bluetooth devices you also use elsewhere reconnect without pairing again?" yes || return 0
-    if grep -Eq '^[[:space:]]*JustWorksRepairing[[:space:]]*=' "$conf"; then
-        ${SUDO-sudo} sed -i -E 's/^[[:space:]]*JustWorksRepairing[[:space:]]*=.*/JustWorksRepairing = always/' "$conf"
-    elif grep -q '^\[General\]' "$conf"; then
-        ${SUDO-sudo} sed -i '0,/^\[General\]/s//[General]\nJustWorksRepairing = always/' "$conf"
-    else
-        printf '\n[General]\nJustWorksRepairing = always\n' | ${SUDO-sudo} tee -a "$conf" >/dev/null
-    fi
-    ${SUDO-sudo} systemctl try-restart bluetooth.service 2>/dev/null || true
-    say "Bluetooth: devices re-pair by themselves (JustWorksRepairing = always)"
 }
 
 # ── 2. services ─────────────────────────────────────────────────────────────
@@ -342,6 +326,28 @@ install_wallpapers() {
     note "Wallpapers: pictures in ~/Pictures/Wallpapers/Still, videos in Brook, depth pictures in Canopy."
 }
 
+# Optional: D3Ext's aesthetic-wallpapers collection, copied (its images/ folder) into
+# ~/Pictures/Wallpapers/Still/aesthetic-wallpapers. The picker looks 3 folders deep.
+WALLPAPER_PACK_REPO="https://github.com/D3Ext/aesthetic-wallpapers.git"
+install_wallpaper_pack() {
+    local dest="$HOME/Pictures/Wallpapers/Still/aesthetic-wallpapers" tmp
+    [[ -d $dest ]] && return 0
+    if ! $WALLPAPER_PACK && ! ask "Also download the aesthetic-wallpapers collection (about 650 MB)?" no; then
+        return 0
+    fi
+    command -v git >/dev/null || { warn "git isn't installed; skipping the wallpaper collection"; return 0; }
+    tmp=$(mktemp -d)
+    say "Downloading the wallpaper collection…"
+    if git clone --depth 1 --quiet "$WALLPAPER_PACK_REPO" "$tmp/pack"; then
+        mkdir -p "$dest"
+        cp -n "$tmp"/pack/images/* "$dest/" 2>/dev/null || true
+        say "Wallpapers added in ~/Pictures/Wallpapers/Still/aesthetic-wallpapers"
+    else
+        warn "couldn't download the wallpaper collection ($WALLPAPER_PACK_REPO)"
+    fi
+    rm -rf "$tmp"
+}
+
 # ── 4. Hyprland ─────────────────────────────────────────────────────────────
 setup_hyprland() {
     local main snippet line clash
@@ -385,19 +391,6 @@ setup_hyprland() {
         note "A second bar sits on top of this one, another notification daemon takes notifications away from it,"
         note "another wallpaper tool fights the shell's own wallpaper (pick yours with SUPER+SHIFT+W),"
         note "and another idle daemon would lock the screen a second time (the shell locks it itself)."
-    fi
-}
-
-# Alacritty + zsh + Starship (terminal/setup.sh): only when asked, as it
-# replaces ~/.zshrc and your login shell (keeping backups)
-setup_terminal() {
-    [[ -x $SRC/terminal/setup.sh ]] || return 0
-    $PKGS || return 0
-    ask "Set up the terminal too (Alacritty with zsh, the Starship prompt, autocomplete)?" no || return 0
-    if $YES; then
-        bash "$SRC/terminal/setup.sh" -y || warn "the terminal setup stopped early (run terminal/setup.sh again)"
-    else
-        bash "$SRC/terminal/setup.sh" </dev/tty || warn "the terminal setup stopped early (run terminal/setup.sh again)"
     fi
 }
 
@@ -449,16 +442,15 @@ main() {
         return
     fi
     preflight
-    say "${B}Pinecone${N} — installing for $(id -un)"
+    say "${B}QuickPine${N} — installing for $(id -un)"
     $PKGS && install_packages
     $PKGS && enable_services
-    $PKGS && bt_repairing
     $PKGS && aur_extras
     find_source
     install_files
     install_wallpapers
+    install_wallpaper_pack
     $HYPRCFG && setup_hyprland
-    setup_terminal
     start_shell
     printf '\n'
     say "Done. Keys: SUPER+D apps · SUPER+N notifications · SUPER+W battery & Wi-Fi · SUPER+A display & sound"

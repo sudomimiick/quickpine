@@ -221,7 +221,7 @@ Singleton {
             readonly property bool invert: Settings.pick("depth.invert", false)            // true: the background moves against the cursor
             readonly property string idle: Settings.pick("depth.idle", "stay")             // when the cursor rests: "stay" where it is · "centre": drift back
             readonly property int idleAfter: Settings.pick("depth.idleAfter", 8000)        // ms of rest before "centre"
-            readonly property var apps: Settings.pick("depth.apps", ["Alacritty"])         // windows it keeps moving behind (app ids, see hyprctl clients)
+            readonly property var apps: Settings.pick("depth.apps", ["kitty"])         // windows it keeps moving behind (app ids, see hyprctl clients)
             // Find the subject with a second model (IS-Net, ~179 MB, downloaded once):
             // clean outlines down to strands of hair. false = cut by depth alone.
             readonly property bool separator: Settings.pick("depth.separator", true)

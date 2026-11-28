@@ -4,8 +4,7 @@
 #
 #   theme.sh light|dark APPS BORDERS lua|conf ACTIVE1 ACTIVE2 INACTIVE
 #     APPS 1: GTK (colour-scheme + the -dark variant of your GTK and icon
-#             themes), Qt through qt6ct/qt5ct (a light or dark colour scheme),
-#             Alacritty if terminal/setup.sh set it up (pinecone-colors.toml)
+#             themes), Qt through qt6ct/qt5ct (a light or dark colour scheme)
 #     BORDERS 1: Hyprland's window borders, for this session (ACTIVE1 → ACTIVE2
 #             gradient, INACTIVE); 0 after 1 = your config's own again (reload)
 #
@@ -67,12 +66,6 @@ if [ "$apps" = 1 ]; then
             sed -i '/^\[Appearance\]/a custom_palette=true' "$conf"
         fi
     done
-    # Alacritty (it reloads by itself): only once terminal/setup.sh made the file
-    al="${XDG_CONFIG_HOME:-$HOME/.config}/alacritty/pinecone-colors.toml"
-    colors="$(dirname "$0")/../assets/alacritty/$mode.toml"
-    if [ -f "$al" ] && [ -f "$colors" ] && ! cmp -s "$colors" "$al"; then
-        cp "$colors" "$al"
-    fi
 fi
 
 if [ "$borders" = 1 ]; then

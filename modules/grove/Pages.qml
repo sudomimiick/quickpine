@@ -91,7 +91,7 @@ QtObject {
                         { key: "appearance.lightFrom", type: "combo", title: "Light from", needs: ["appearance.style", "auto"], options: [["05:00", "5:00"], ["06:00", "6:00"], ["07:00", "7:00"], ["08:00", "8:00"], ["09:00", "9:00"]] },
                         { key: "appearance.lightUntil", type: "combo", title: "Dark from", needs: ["appearance.style", "auto"], options: [["16:00", "16:00"], ["17:00", "17:00"], ["18:00", "18:00"], ["19:00", "19:00"], ["20:00", "20:00"], ["21:00", "21:00"]] },
                         { key: "appearance.apps", type: "switch", title: "Apps follow", subtitle: "GTK and Qt apps, and Firefox, Chromium and others that follow the system" },
-                        { key: "appearance.borders", type: "switch", title: "Window borders follow", subtitle: "Hyprland's borders in Pinecone's colours. Off: your config's own." },
+                        { key: "appearance.borders", type: "switch", title: "Window borders follow", subtitle: "Hyprland's borders in QuickPine's colours. Off: your config's own." },
                         { type: "gtkWarning", title: "GTK apps can't follow", subtitle: "Your Hyprland config sets GTK_THEME, which wins over everything. Remove that hl.env line and log in again." }
                     ]
                 },
@@ -314,7 +314,7 @@ QtObject {
                     ]
                 },
                 {
-                    title: "Pinecone's shortcuts",
+                    title: "QuickPine's shortcuts",
                     description: "Bind them in HyprMod (Keybinds → a global shortcut) or your config: hl.bind(\"SUPER + D\", hl.dsp.global(\"quickshell:launcher\"))",
                     rows: [
                         { type: "shortcut", name: "launcher", title: "Launcher" },
@@ -340,7 +340,7 @@ QtObject {
                 {
                     title: "",
                     rows: [
-                        { type: "files", title: "Your settings", subtitle: "~/.config/pinecone/settings.json" },
+                        { type: "files", title: "Your settings", subtitle: "~/.config/quickpine/settings.json" },
                         { type: "resetAll", title: "Reset everything", subtitle: "Every setting here back to its default (Undo still works)" }
                     ]
                 }

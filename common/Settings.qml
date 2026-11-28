@@ -4,8 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// What you changed in Grove, Pinecone's settings app, kept in
-// ~/.config/pinecone/settings.json:
+// What you changed in Grove, QuickPine's settings app, kept in
+// ~/.config/quickpine/settings.json:
 //
 //   { "shell": { "bar.timeFormat": "HH:mm", "wallpaper.glass": 0.6, … } }
 //
@@ -15,7 +15,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property string dir: String(Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/pinecone"
+    readonly property string dir: String(Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/quickpine"
     readonly property string path: root.dir + "/settings.json"
 
     property var shell: ({})          // key → your value

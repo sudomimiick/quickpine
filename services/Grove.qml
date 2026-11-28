@@ -6,16 +6,16 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs.common
 
-// Grove, Pinecone's settings app (modules/grove), in the style of GNOME's
+// Grove, QuickPine's settings app (modules/grove), in the style of GNOME's
 // Settings: pages on the left, each a few short lists. A change applies at
-// once (Settings.qml keeps it in ~/.config/pinecone/settings.json), and
+// once (Settings.qml keeps it in ~/.config/quickpine/settings.json), and
 // Ctrl+Z, or Undo on the note at the bottom, takes it back.
 //
 // Hyprland's own settings (windows, animations, shortcuts, monitors, input…)
 // are HyprMod's job: Grove's Hyprland page opens it.
 //
 // It's in the launcher (Sprout) as "Grove": the shell writes its desktop entry
-// to ~/.local/share/applications/pinecone-grove.desktop when it starts.
+// to ~/.local/share/applications/quickpine-grove.desktop when it starts.
 //
 //   qs ipc call grove open | close | toggle
 //   qs ipc call grove openPage bar        wallpaper · appearance · bar · notifications ·
@@ -119,19 +119,19 @@ Singleton {
         "[Desktop Entry]",
         "Type=Application",
         "Name=Grove",
-        "GenericName=Pinecone Settings",
+        "GenericName=QuickPine Settings",
         "Comment=Wallpaper, glass, bar, notifications, launcher, screenshots and more",
         `Icon=${Quickshell.shellPath("assets/grove.svg")}`,
         "Exec=qs ipc call grove open",
         "Terminal=false",
         "Categories=Settings;DesktopSettings;",
-        "Keywords=settings;preferences;pinecone;wallpaper;canopy;brook;glass;bar;clock;notifications;launcher;screenshot;",
+        "Keywords=settings;preferences;quickpine;pinecone;wallpaper;canopy;brook;glass;bar;clock;notifications;launcher;screenshot;",
         "StartupNotify=false",
         ""
     ].join("\n")
 
     Component.onCompleted: Quickshell.execDetached(["sh", "-c",
-        'f="$1/pinecone-grove.desktop"; [ "$(cat "$f" 2>/dev/null)" = "$2" ] && exit 0; mkdir -p "$1" && printf "%s\\n" "$2" > "$f"',
+        'rm -f "$1/pinecone-grove.desktop"; f="$1/quickpine-grove.desktop"; [ "$(cat "$f" 2>/dev/null)" = "$2" ] && exit 0; mkdir -p "$1" && printf "%s\\n" "$2" > "$f"',
         "sh", root.appsDir, root.entry.replace(/\n$/, "")])
 
     GlobalShortcut {
